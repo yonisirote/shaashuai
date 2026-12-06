@@ -49,15 +49,6 @@ export default function Home() {
               </div>
             </a>
           ))}
-
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="grid aspect-[1200/760] place-items-center rounded-[26px] border-4 border-dashed border-white/80 bg-white/25 text-3xl font-bold text-white/90"
-            >
-              ?
-            </div>
-          ))}
         </section>
       </main>
     </div>
