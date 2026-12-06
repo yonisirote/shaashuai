@@ -493,6 +493,72 @@ body {
     0 2px 6px rgba(90, 50, 10, 0.22);
 }
 
+/* the next night begins: the badge swells and flashes, then settles back
+   so the corner tells the child which night they just reached */
+@keyframes hk-night-bump {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  16% {
+    transform: scale(1.34);
+    filter: brightness(1.45) drop-shadow(0 0 18px rgba(255, 198, 96, 0.9));
+  }
+  34% {
+    transform: scale(1.16);
+    filter: brightness(1.18) drop-shadow(0 0 10px rgba(255, 198, 96, 0.5));
+  }
+  50% {
+    transform: scale(1.26);
+    filter: brightness(1.32) drop-shadow(0 0 14px rgba(255, 198, 96, 0.7));
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1) drop-shadow(0 0 0 rgba(255, 198, 96, 0));
+  }
+}
+
+/* one ring of warm light thrown out from the badge on the new night */
+@keyframes hk-night-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+.hk-night-badge--bump {
+  /* grow away from the stage corner so the swell is never clipped */
+  transform-origin: 18px 50%;
+  animation: hk-night-bump 1s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+
+.hk-night-badge--bump::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 3px rgba(255, 214, 130, 0.9),
+    0 0 28px 8px rgba(255, 176, 68, 0.55);
+  animation: hk-night-ring 1s ease-out both;
+}
+
+/* reduced motion keeps the flash but drops the swell and the ring */
+@keyframes hk-night-flash {
+  0%,
+  30% {
+    filter: brightness(1.35);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hk-flame,
   .hk-catch,
@@ -511,6 +577,15 @@ body {
 
   /* the full-frame blink would sit at opacity 1 without its animation */
   .hk-blink {
+    display: none;
+  }
+
+  /* the new-night cue stays as a plain flash of light, no swelling */
+  .hk-night-badge--bump {
+    animation: hk-night-flash 1s ease-out both;
+  }
+
+  .hk-night-badge--bump::after {
     display: none;
   }
 

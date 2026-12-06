@@ -51,6 +51,9 @@ export default function HanukkahGame() {
   const [phase, setPhase] = useState<Phase>('place')
   const [spot, setSpot] = useState<Spot | null>(null)
   const [night, setNight] = useState(1)
+  /** Bumped when the candles burn down and the next night begins, so the
+   *  corner badge can flash the new number (the key remounts it). */
+  const [nightBump, setNightBump] = useState(0)
   const [subPhase, setSubPhase] = useState<SubPhase>('candles')
   const [branchColors, setBranchColors] = useState<(string | null)[]>(EMPTY_BRANCH)
   const [shamashColor, setShamashColor] = useState<string | null>(null)
@@ -324,6 +327,7 @@ export default function HanukkahGame() {
             setPhase('finale')
           } else {
             setNight(night + 1)
+            setNightBump((n) => n + 1)
             setSubPhase('candles')
           }
         },
@@ -348,6 +352,7 @@ export default function HanukkahGame() {
     setFinaleColors(null)
     setSpot(null)
     setNight(1)
+    setNightBump(0)
     setSubPhase('candles')
     clearNight()
     setPhase('place')
@@ -424,8 +429,11 @@ export default function HanukkahGame() {
         {/* ---------------- tonight's number: candles plus the shamash ---------------- */}
         {phase === 'closeup' && (
           <div
+            key={`night-badge-${nightBump}`}
             aria-label={`Night ${night}`}
-            className="hk-night-badge absolute left-4 top-4 z-30 flex h-12 items-center gap-2 rounded-full py-1 pl-1.5 pr-3.5"
+            className={`hk-night-badge absolute left-4 top-4 z-30 flex h-12 items-center gap-2 rounded-full py-1 pl-1.5 pr-3.5${
+              nightBump > 0 ? ' hk-night-badge--bump' : ''
+            }`}
           >
             <span className="hk-night-badge__icon grid h-9 w-9 shrink-0 place-items-center rounded-full" aria-hidden="true">
               <svg viewBox="0 0 24 24" width={23} height={23} fill="none">
