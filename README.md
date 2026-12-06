@@ -53,7 +53,7 @@ cue for finding chametz.
 | --- | --- |
 | `src/game/items.ts` | Every yard object: accessible name, role, kosher or not. **This is the content.** |
 | `src/game/layout.ts` | Scene geometry in a fixed 1200×760 coordinate space: wall and roof slots, house, balcony, where objects start. |
-| `src/components/SukkahScene.tsx` | The drawing: sky, hedge, house, balcony, timber sukkah frame, filled walls and schach, and the warm festoon-lit night finale. |
+| `src/components/SukkahScene.tsx` | The drawing: sky, fenced yard, trees, house and balcony shadow; the timber sukkah, two-tone drop guides, filled materials, and warm festoon-lit night finale. |
 | `src/art/ItemArt.tsx` | The ten hand-drawn SVG objects (one switch, 112×84 viewBox, 3D-shaded to read clearly at game size). |
 | `src/art/patterns.tsx` | SVG patterns for placed materials (wood, stone, bricks, palm, bamboo, pine, log) and scenery gradients. |
 | `src/components/YardItem.tsx` | One draggable object: pointer capture, per-finger tracking, an intentional-drag threshold, and object-centre drops on mouse, pen and touch. Valid drags light only the matching wall or roof guides. |

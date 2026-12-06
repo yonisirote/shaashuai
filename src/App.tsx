@@ -150,7 +150,8 @@ export default function App() {
       }
       setWalls((prev) => prev.map((v, i) => (i === index ? item.id : v)))
       sfx.correct()
-      flash(x, y, 'good')
+      const center = polyCenter(WALL_SLOTS[index].polygon)
+      flash(center.x, center.y, 'good')
       return
     }
 
@@ -169,7 +170,8 @@ export default function App() {
     }
     setRoof((prev) => prev.map((v, i) => (i === index ? item.id : v)))
     sfx.correct()
-    flash(x, y, 'good')
+    const center = polyCenter(ROOF_SECTIONS[index].polygon)
+    flash(center.x, center.y, 'good')
   }
 
   function reset() {

@@ -144,14 +144,6 @@ export const PORCH_SOFFIT: Poly = [
   [BALCONY.x + 12, BALCONY.y + BALCONY.h + 12],
 ]
 
-/** A tempting shaded roof slot right under the balcony overhang, between the sukkah (x=760) and the house. */
-export const PORCH_ROOF_SLOT: Poly = [
-  [BALCONY.x + 4, NEAR.top + 8],
-  [BALCONY.x + 156, NEAR.top + 8],
-  [BALCONY.x + 140, NEAR.top + 76],
-  [BALCONY.x + 4, NEAR.top + 76],
-]
-
 /** Shadow cast on the grass directly under the porch. */
 export const PORCH_GROUND_SHADOW: Poly = [
   [BALCONY.x, GROUND_Y],
