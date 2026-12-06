@@ -12,39 +12,41 @@ export function SurfaceDefs() {
   return (
     <defs>
       {/* ---------------- walls ---------------- */}
-      <pattern id="wall-wood-panels" width="20" height="26" patternUnits="userSpaceOnUse">
-        <rect width="20" height="26" fill="#c98a4b" />
-        <rect width="20" height="26" fill="none" stroke="#9c6a33" strokeWidth="1.6" />
-        <path d="M3,7 Q10,4 17,8" stroke="#b57a3c" strokeWidth="1.4" fill="none" />
-        <path d="M3,18 Q10,15 17,19" stroke="#b57a3c" strokeWidth="1.4" fill="none" />
+      <pattern id="wall-wood-panels" width="28" height="84" patternUnits="userSpaceOnUse">
+        <rect width="28" height="84" fill="#bd8149" />
+        <rect width="3" height="84" fill="#d69b5d" opacity=".72" />
+        <path d="M27 0V84" stroke="#82572f" strokeWidth="2" />
+        <path d="M8 0Q5 18 9 36T8 72M19 8Q23 25 18 43T20 78" stroke="#996334" strokeWidth="1.25" fill="none" opacity=".65" />
+        <path d="M11 24Q15 19 18 24Q14 29 11 24ZM5 59Q9 54 12 59Q8 64 5 59Z" fill="#986233" opacity=".65" />
+        <path d="M5 5V19M23 49V68" stroke="#e2aa68" strokeWidth="1.2" opacity=".55" />
       </pattern>
 
-      <pattern id="wall-stone" width="30" height="17" patternUnits="userSpaceOnUse">
-        <rect width="30" height="17" fill="#8b949f" />
-        <rect x="1" y="1" width="13" height="6.5" rx="1.5" fill="#c7ced6" />
-        <rect x="16" y="1" width="13" height="6.5" rx="1.5" fill="#b5bdc6" />
-        <rect x="-6.5" y="9.5" width="13" height="6.5" rx="1.5" fill="#b5bdc6" />
-        <rect x="8.5" y="9.5" width="13" height="6.5" rx="1.5" fill="#c7ced6" />
-        <rect x="23.5" y="9.5" width="13" height="6.5" rx="1.5" fill="#b5bdc6" />
+      <pattern id="wall-stone" width="64" height="44" patternUnits="userSpaceOnUse">
+        <rect width="64" height="44" fill="#77837f" />
+        <path d="M3 3H35L40 8 36 19H5L1 14Z" fill="#b7c0ba" stroke="#87938d" strokeWidth="1.3" />
+        <path d="M43 3H62V19H39L37 10Z" fill="#98a7a3" stroke="#74847f" strokeWidth="1.3" />
+        <path d="M-9 25H17L22 30 18 42H-7Z" fill="#a9b4ae" stroke="#7e8c86" strokeWidth="1.3" />
+        <path d="M23 24H52L58 29 54 41H26L19 35Z" fill="#c2c9c2" stroke="#8d9891" strokeWidth="1.3" />
+        <path d="M59 24H73V42H56L53 32Z" fill="#9fada7" stroke="#788881" strokeWidth="1.3" />
+        <path d="M7 7H29M27 28H47M45 7H57" stroke="#e0e4dc" strokeWidth="1.6" opacity=".5" strokeLinecap="round" />
       </pattern>
 
-      <pattern id="wall-bricks" width="28" height="16" patternUnits="userSpaceOnUse">
-        <rect width="28" height="16" fill="#d9cfc2" />
-        <rect x="1" y="1" width="12" height="6" rx="1" fill="#c85a3c" />
-        <rect x="15" y="1" width="12" height="6" rx="1" fill="#b84c30" />
-        <rect x="-6" y="9" width="12" height="6" rx="1" fill="#b84c30" />
-        <rect x="8" y="9" width="12" height="6" rx="1" fill="#cf6446" />
-        <rect x="22" y="9" width="12" height="6" rx="1" fill="#c85a3c" />
+      <pattern id="wall-bricks" width="48" height="28" patternUnits="userSpaceOnUse">
+        <rect width="48" height="28" fill="#d5bfa3" />
+        <rect x="1.5" y="1.5" width="21" height="11" rx="1.5" fill="#bd6549" />
+        <rect x="25" y="1.5" width="21.5" height="11" rx="1.5" fill="#aa533d" />
+        <rect x="-10.5" y="15.5" width="21" height="11" rx="1.5" fill="#ad563e" />
+        <rect x="13" y="15.5" width="21" height="11" rx="1.5" fill="#c87050" />
+        <rect x="36.5" y="15.5" width="21" height="11" rx="1.5" fill="#b45b41" />
+        <path d="M4 4H19M16 18H30M28 4H42" stroke="#df9471" strokeWidth="1.2" opacity=".48" strokeLinecap="round" />
       </pattern>
 
       {/* ---------------- roof (schach) ---------------- */}
-      <pattern id="roof-palm" width="38" height="30" patternUnits="userSpaceOnUse">
-        <path d="M1,29 Q15,16 36,7" stroke="#2f6b2a" strokeWidth="2" fill="none" />
-        <path d="M4,28 Q2,16 11,11 Q13,21 9,28 Z" fill="#66b84f" />
-        <path d="M13,24 Q13,12 22,7 Q22,18 18,24 Z" fill="#3f8a37" />
-        <path d="M20,20 Q23,11 32,6 Q29,17 24,21 Z" fill="#66b84f" />
-        <path d="M11,30 Q16,34 24,33 Q18,28 16,25 Z" fill="#3f8a37" />
-        <path d="M23,26 Q30,30 37,28 Q29,23 26,20 Z" fill="#4f9d3f" />
+      <pattern id="roof-palm" width="52" height="36" patternUnits="userSpaceOnUse">
+        <path d="M-3 35Q21 22 54 1" stroke="#6f6730" strokeWidth="2.4" fill="none" />
+        <path d="M3 32Q-1 20 7 13Q12 24 8 31ZM13 27Q9 13 18 7Q22 19 18 25ZM25 20Q23 8 32 3Q34 13 30 18Z" fill="#4f963f" />
+        <path d="M8 34Q17 38 25 34Q18 29 13 28ZM20 28Q31 32 39 27Q30 22 25 21ZM33 19Q43 22 51 15Q42 12 37 13Z" fill="#72ad4c" />
+        <path d="M4 30Q20 21 48 5" stroke="#b0be62" strokeWidth=".9" fill="none" opacity=".75" />
       </pattern>
 
       <pattern id="roof-bamboo" width="13" height="32" patternUnits="userSpaceOnUse">
@@ -78,9 +80,29 @@ export function SurfaceDefs() {
       </linearGradient>
 
       <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#74c05a" />
-        <stop offset="100%" stopColor="#4d9a3c" />
+        <stop offset="0%" stopColor="#79b95e" />
+        <stop offset="100%" stopColor="#477f3d" />
       </linearGradient>
+
+      <radialGradient id="grassPatch">
+        <stop offset="0%" stopColor="#b1ce73" stopOpacity=".28" />
+        <stop offset="100%" stopColor="#b1ce73" stopOpacity="0" />
+      </radialGradient>
+
+      <linearGradient id="frameWood" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#b78954" />
+        <stop offset="48%" stopColor="#93673d" />
+        <stop offset="100%" stopColor="#704b2d" />
+      </linearGradient>
+
+      <linearGradient id="lightSpill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#ffd77c" stopOpacity=".42" />
+        <stop offset="100%" stopColor="#ffd77c" stopOpacity="0" />
+      </linearGradient>
+
+      <filter id="softLight" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="18" />
+      </filter>
 
       <radialGradient id="sunGlow">
         <stop offset="40%" stopColor="#fff6b0" />
@@ -118,9 +140,9 @@ export function SurfaceDefs() {
 
       {/* Deep shade cast downward beneath the porch ceiling */}
       <linearGradient id="porchShadeColumn" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#0f1e36" stopOpacity="0.52" />
-        <stop offset="45%" stopColor="#0f1e36" stopOpacity="0.28" />
-        <stop offset="100%" stopColor="#0f1e36" stopOpacity="0.42" />
+        <stop offset="0%" stopColor="#162a3c" stopOpacity="0.24" />
+        <stop offset="55%" stopColor="#162a3c" stopOpacity="0.08" />
+        <stop offset="100%" stopColor="#162a3c" stopOpacity="0.2" />
       </linearGradient>
 
       {/* Warm sunbeams streaming from the sun onto the open-sky sukkah roof */}

@@ -13,7 +13,9 @@ import {
   ROOF_SECTIONS,
   STAGE,
   WALL_SLOTS,
+  polyCenter,
   toPoints,
+  type Poly,
 } from '../game/layout'
 
 interface Props {
@@ -35,6 +37,12 @@ const ROOF_PATTERN: Record<string, string> = {
   bamboo: 'url(#roof-bamboo)',
   pine: 'url(#roof-pine)',
   log: 'url(#roof-log)',
+}
+
+/** Keep dashed guides just inside the timber, not hidden underneath it. */
+function insetPolygon(poly: Poly, scale: number) {
+  const center = polyCenter(poly)
+  return poly.map(([x, y]) => [center.x + (x - center.x) * scale, center.y + (y - center.y) * scale] as [number, number])
 }
 
 const SKY_STARS = [
@@ -63,6 +71,17 @@ const ROOF_STARS = [
   [720, 290],
 ]
 
+const FESTOON_BULBS = [
+  [374, 352],
+  [410, 367],
+  [448, 378],
+  [486, 383],
+  [524, 383],
+  [562, 378],
+  [600, 367],
+  [636, 352],
+]
+
 export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
   return (
     <svg
@@ -70,20 +89,20 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
       width={STAGE.w}
       height={STAGE.h}
       className="absolute inset-0"
+      role="img"
+      aria-label={won ? 'The finished sukkah glowing warmly at night' : 'A backyard with an empty wooden sukkah frame'}
     >
       <SurfaceDefs />
 
       {/* ---------------- sky ---------------- */}
       <rect width={STAGE.w} height={STAGE.h} fill="url(#sky)" />
       {/* Subtle warm sunbeams angled toward the open-sky sukkah roof */}
-      {!won && (
-        <g opacity=".85">
-          <polygon points="120,112 245,215 495,215" fill="url(#sunBeam)" />
-          <polygon points="120,112 520,215 760,215" fill="url(#sunBeam)" />
-        </g>
-      )}
-      <circle cx="120" cy="112" r="60" fill="url(#sunGlow)" />
-      <g fill="rgba(255,255,255,.85)">
+      <g style={{ opacity: won ? 0 : 0.85, transition: 'opacity 1.2s ease' }}>
+        <polygon points="120,112 245,215 495,215" fill="url(#sunBeam)" />
+        <polygon points="120,112 520,215 760,215" fill="url(#sunBeam)" />
+      </g>
+      <circle cx="120" cy="112" r="60" fill="url(#sunGlow)" style={{ opacity: won ? 0 : 1, transition: 'opacity 1s ease' }} />
+      <g fill="rgba(255,255,255,.78)" style={{ opacity: won ? 0.12 : 1, transition: 'opacity 1.2s ease' }}>
         <ellipse cx="330" cy="96" rx="60" ry="21" />
         <ellipse cx="366" cy="80" rx="36" ry="23" />
         <ellipse cx="640" cy="64" rx="50" ry="18" />
@@ -92,11 +111,15 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
 
       {/* ---------------- ground ---------------- */}
       <rect y={GROUND_Y} width={STAGE.w} height={STAGE.h - GROUND_Y} fill="url(#grass)" />
-      <rect y={GROUND_Y} width={STAGE.w} height="8" fill="rgba(255,255,255,.22)" />
-      <g stroke="#3f8232" strokeWidth="3" strokeLinecap="round" opacity=".4">
+      <ellipse cx="240" cy="650" rx="310" ry="105" fill="url(#grassPatch)" />
+      <ellipse cx="935" cy="705" rx="350" ry="120" fill="url(#grassPatch)" opacity=".65" />
+      <rect y={GROUND_Y} width={STAGE.w} height="5" fill="rgba(255,255,255,.16)" />
+      <g stroke="#356e35" strokeWidth="2.5" strokeLinecap="round" opacity=".34">
         <path d="M60,600 l4,-12 M68,600 l0,-14 M76,600 l-4,-12" />
+        <path d="M178,724 l3,-10 M184,724 l-1,-12 M190,724 l5,-9" />
         <path d="M1050,700 l4,-12 M1058,700 l0,-14 M1066,700 l-4,-12" />
         <path d="M870,740 l4,-12 M878,740 l0,-14 M886,740 l-4,-12" />
+        <path d="M1115,608 l3,-9 M1121,608 l-1,-11 M1127,608 l5,-8" />
       </g>
 
       {/* ---------------- back of the yard ----------------
@@ -192,24 +215,23 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
         fill="#0c1f14"
         opacity=".3"
       />
-      {/* Crisp left shadow edge from the balcony corner down to the ground */}
+      {/* A soft edge keeps the shade readable without looking like a fourth wall. */}
       <line
         x1={BALCONY.x}
         y1={BALCONY.y + BALCONY.h}
         x2={BALCONY.x}
         y2={GROUND_Y}
-        stroke="#1b2d45"
-        strokeWidth="2.5"
-        strokeDasharray="7 7"
-        opacity=".55"
+        stroke="#243e42"
+        strokeWidth="2"
+        opacity=".18"
       />
 
       {/* 2. Tempting dashed roof slot right under the balcony overhang (in the shade) */}
       {!won && (
         <polygon
           points={toPoints(PORCH_ROOF_SLOT)}
-          fill={porchFlash ? 'rgba(244,63,94,.28)' : 'rgba(15,30,54,.18)'}
-          stroke={porchFlash ? '#f43f5e' : 'rgba(92,68,44,.58)'}
+          fill={porchFlash ? 'rgba(217,91,100,.24)' : 'rgba(15,30,54,.07)'}
+          stroke={porchFlash ? '#d95b64' : 'rgba(123,90,56,.5)'}
           strokeWidth={porchFlash ? 4.5 : 3.2}
           strokeDasharray="12 9"
           strokeLinecap="round"
@@ -307,7 +329,7 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
 
       {/* Red warning highlight when player tries placing schach under the porch */}
       {porchFlash && (
-        <g stroke="#f43f5e" strokeWidth="4" fill="none" strokeLinecap="round">
+        <g stroke="#d95b64" strokeWidth="4" fill="none" strokeLinecap="round">
           <rect x={BALCONY.x - 8} y={BALCONY.y - 6} width={BALCONY.w + 8} height={BALCONY.h + 18} rx="5" />
           {[790, 840, 890].map((ax) => (
             <path key={ax} d={`M${ax},${BALCONY.y + BALCONY.h + 16} V${NEAR.top + 38} m-8,-9 l8,9 l8,-9`} />
@@ -330,7 +352,7 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
         const id = walls[index]
         const item = id ? ITEM_BY_ID[id] : null
         return (
-          <g key={slot.id}>
+          <g key={slot.id} className={item ? 'slot-filled' : undefined}>
             {item ? (
               <>
                 <polygon points={toPoints(slot.polygon)} fill={WALL_PATTERN[item.id] ?? '#cfcfcf'} />
@@ -339,12 +361,12 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
               </>
             ) : (
               <polygon
-                className="slot-empty"
-                points={toPoints(slot.polygon)}
+                className="slot-empty slot-empty--wall"
+                points={toPoints(insetPolygon(slot.polygon, 0.92))}
                 fill="none"
-                stroke="rgba(123,90,56,.72)"
-                strokeWidth="4"
-                strokeDasharray="14 10"
+                stroke="rgba(112,80,48,.78)"
+                strokeWidth="3.5"
+                strokeDasharray="12 10"
                 strokeLinecap="round"
               />
             )}
@@ -357,7 +379,7 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
         const id = roof[i]
         const item = id ? ITEM_BY_ID[id] : null
         return (
-          <g key={section.id}>
+          <g key={section.id} className={item ? 'slot-filled' : undefined}>
             {item ? (
               <>
                 <polygon points={toPoints(section.polygon)} fill={ROOF_PATTERN[item.id] ?? '#6f9647'} />
@@ -366,18 +388,45 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
               </>
             ) : (
               <polygon
-                className="slot-empty"
-                points={toPoints(section.polygon)}
+                className="slot-empty slot-empty--roof"
+                points={toPoints(insetPolygon(section.polygon, 0.94))}
                 fill="none"
-                stroke="rgba(123,90,56,.6)"
-                strokeWidth="3.5"
-                strokeDasharray="12 9"
+                stroke="rgba(112,80,48,.68)"
+                strokeWidth="3"
+                strokeDasharray="11 9"
                 strokeLinecap="round"
               />
             )}
           </g>
         )
       })}
+
+      {/* A real timber frame anchors the dashed drop guides. It stays in front
+          of the materials, so the building reads clearly at every stage. */}
+      <g stroke="#604228" strokeWidth="1.8" strokeLinejoin="round">
+        <rect x={FAR.left - 4} y={FAR.top - 3} width="8" height={FAR.bottom - FAR.top + 6} rx="2" fill="url(#frameWood)" />
+        <rect x={FAR.right - 4} y={FAR.top - 3} width="8" height={FAR.bottom - FAR.top + 6} rx="2" fill="url(#frameWood)" />
+        <rect x={NEAR.left - 6} y={NEAR.top - 5} width="12" height={NEAR.bottom - NEAR.top + 12} rx="2.5" fill="url(#frameWood)" />
+        <rect x={NEAR.right - 6} y={NEAR.top - 5} width="12" height={NEAR.bottom - NEAR.top + 12} rx="2.5" fill="url(#frameWood)" />
+        <polygon
+          points={`${NEAR.left - 4},${NEAR.top - 4} ${FAR.left - 4},${FAR.top - 4} ${FAR.left + 4},${FAR.top + 4} ${NEAR.left + 4},${NEAR.top + 4}`}
+          fill="url(#frameWood)"
+        />
+        <polygon
+          points={`${NEAR.right - 4},${NEAR.top - 4} ${FAR.right - 4},${FAR.top - 4} ${FAR.right + 4},${FAR.top + 4} ${NEAR.right + 4},${NEAR.top + 4}`}
+          fill="url(#frameWood)"
+        />
+        <rect x={FAR.left - 3} y={FAR.top - 5} width={FAR.right - FAR.left + 6} height="10" rx="2" fill="url(#frameWood)" />
+        <rect x={NEAR.left - 7} y={NEAR.top - 7} width={NEAR.right - NEAR.left + 14} height="14" rx="3" fill="url(#frameWood)" />
+        <path
+          d={`M${NEAR.left - 2},${NEAR.top - 3}H${NEAR.right + 2} M${NEAR.left - 2},${NEAR.top + 9}V${NEAR.bottom - 5} M${NEAR.right - 2},${NEAR.top + 9}V${NEAR.bottom - 5}`}
+          stroke="#d2a66d"
+          strokeWidth="2"
+          opacity=".55"
+          fill="none"
+          strokeLinecap="round"
+        />
+      </g>
 
       {/* where the back wall meets the ceiling / floor */}
       <path d={`M${FAR.left},${FAR.top} H${FAR.right}`} stroke="rgba(0,0,0,.16)" strokeWidth="8" opacity=".5" />
@@ -387,14 +436,40 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
       <rect
         width={STAGE.w}
         height={STAGE.h}
-        fill="#0b1734"
-        style={{ opacity: won ? 0.44 : 0, transition: 'opacity 1s ease' }}
+        fill="#08152d"
+        style={{ opacity: won ? 0.6 : 0, transition: 'opacity 1.4s ease' }}
       />
+
+      {/* Warmth belongs inside the finished sukkah and spills through its open
+          front. The remaining loose yard objects fade out in the DOM above. */}
+      <g style={{ opacity: won ? 1 : 0, transition: 'opacity 1.4s ease' }} pointerEvents="none">
+        <polygon points="270,550 740,550 910,742 100,742" fill="url(#lightSpill)" opacity=".65" filter="url(#softLight)" />
+        <ellipse cx={(NEAR.left + NEAR.right) / 2} cy="450" rx="230" ry="140" fill="url(#warmGlow)" opacity=".5" />
+        <ellipse cx={HOUSE.x + 144} cy={HOUSE.y + 172} rx="82" ry="74" fill="url(#warmGlow)" opacity=".25" />
+        <path d="M374 350Q505 410 636 350" fill="none" stroke="#493a29" strokeWidth="2.5" strokeLinecap="round" />
+        {FESTOON_BULBS.map(([x, y], i) => (
+          <g key={`bulb-${i}`}>
+            <line x1={x} y1={y} x2={x} y2={y + 8} stroke="#493a29" strokeWidth="2" />
+            <circle cx={x} cy={y + 11} r="16" fill="url(#warmGlow)" opacity=".75" />
+            <circle
+              className="sukkah-bulb"
+              cx={x}
+              cy={y + 11}
+              r="4.5"
+              fill={i % 3 === 0 ? '#ffd090' : '#ffe7a3'}
+              stroke="#b17a38"
+              strokeWidth="1"
+              style={{ animationDelay: `${i * 0.23}s` }}
+            />
+          </g>
+        ))}
+      </g>
+
       {/* the sun turns into a moon as the sukkah is finished */}
-      <g style={{ opacity: won ? 1 : 0, transition: 'opacity 1s ease' }}>
+      <g style={{ opacity: won ? 1 : 0, transition: 'opacity 1.2s ease' }}>
         <circle cx="120" cy="112" r="34" fill="#fdf6d8" />
-        <circle cx="107" cy="103" r="7" fill="#e6dcb2" opacity=".75" />
-        <circle cx="133" cy="124" r="5" fill="#e6dcb2" opacity=".75" />
+        <circle cx="107" cy="103" r="7" fill="#e6dcb2" opacity=".65" />
+        <circle cx="133" cy="124" r="5" fill="#e6dcb2" opacity=".65" />
       </g>
       {SKY_STARS.map(([x, y], i) => (
         <circle
@@ -404,7 +479,7 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
           cy={y}
           r={i % 3 === 0 ? 3 : 2}
           fill="#fffbe8"
-          style={{ opacity: won ? 1 : 0, transition: 'opacity 1s ease', animationDelay: `${(i % 5) * 0.4}s` }}
+          style={{ opacity: won ? 1 : 0, transition: 'opacity 1.2s ease', animationDelay: `${(i % 5) * 0.4}s` }}
         />
       ))}
       {ROOF_STARS.map(([x, y], i) => (
@@ -413,19 +488,11 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
           className={won ? 'star' : undefined}
           cx={x}
           cy={y}
-          r="3"
+          r="2.5"
           fill="#fff3c4"
-          style={{ opacity: won ? 0.95 : 0, transition: 'opacity 1s ease', animationDelay: `${0.7 + i * 0.3}s` }}
+          style={{ opacity: won ? 0.9 : 0, transition: 'opacity 1.2s ease', animationDelay: `${0.7 + i * 0.3}s` }}
         />
       ))}
-      <ellipse
-        cx={(NEAR.left + NEAR.right) / 2}
-        cy={450}
-        rx="230"
-        ry="140"
-        fill="url(#warmGlow)"
-        style={{ opacity: won ? 0.55 : 0, transition: 'opacity 1s ease' }}
-      />
     </svg>
   )
 }

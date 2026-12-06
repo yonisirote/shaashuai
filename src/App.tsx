@@ -67,6 +67,14 @@ export default function App() {
     }
   }, [won])
 
+  useEffect(
+    () => () => {
+      if (burstTimer.current) window.clearTimeout(burstTimer.current)
+      if (porchTimer.current) window.clearTimeout(porchTimer.current)
+    },
+    [],
+  )
+
   function flash(x: number, y: number, kind: BurstKind) {
     if (burstTimer.current) window.clearTimeout(burstTimer.current)
     setBurst({ x, y, kind, id: Date.now() })
@@ -168,10 +176,12 @@ export default function App() {
   }
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-[#0c1a2b]">
+    <div className="fixed inset-0 overflow-hidden bg-[#081521]">
       <div
         ref={stageRef}
-        className="absolute left-1/2 top-1/2 overflow-hidden rounded-[28px] shadow-[0_30px_80px_rgba(0,0,0,.55)]"
+        className={`sukkah-stage absolute left-1/2 top-1/2 overflow-hidden rounded-[28px] border border-white/10 shadow-[0_30px_80px_rgba(0,0,0,.55)] ${
+          won ? 'sukkah-stage--won' : ''
+        }`}
         style={{ width: STAGE.w, height: STAGE.h, transform: `translate(-50%, -50%) scale(${scale})` }}
       >
         <SukkahScene walls={walls} roof={roof} won={won} porchFlash={porchFlash} />
@@ -186,31 +196,49 @@ export default function App() {
             rotate={SCATTER[i].rot}
             scale={scale}
             placed={placedIds.has(item.id)}
+            celebrating={won}
             onPickup={sfx.pick}
             onDrop={handleDrop}
           />
         ))}
 
-        <div className="absolute right-4 top-4 z-30 flex gap-2">
+        {/* The HUD scales with the stage, so inverse-size it to keep real 44px
+            touch targets and consistent icon weights on phones and desktops. */}
+        <div className="absolute z-30" style={{ left: 16 / scale, top: 16 / scale }}>
           <button
+            type="button"
+            onClick={() => {
+              window.location.hash = '#/'
+            }}
+            className="sukkah-control"
+            style={{ width: 44 / scale, height: 44 / scale }}
+            aria-label="Back to games"
+          >
+            <BackIcon />
+          </button>
+        </div>
+        <div className="absolute z-30 flex" style={{ right: 16 / scale, top: 16 / scale, gap: 8 / scale }}>
+          <button
+            type="button"
             onClick={() => {
               const next = !isMuted
               setIsMuted(next)
               setMuted(next)
             }}
-            className="grid h-11 w-11 place-items-center rounded-full bg-white/85 text-xl shadow-md transition active:scale-95"
+            className="sukkah-control"
+            style={{ width: 44 / scale, height: 44 / scale }}
             aria-label={isMuted ? 'Unmute' : 'Mute'}
           >
-            {isMuted ? '🔇' : '🔊'}
+            <SoundIcon muted={isMuted} />
           </button>
           <button
+            type="button"
             onClick={reset}
-            className={`grid h-11 w-11 place-items-center rounded-full bg-white/85 text-xl shadow-md transition active:scale-95 ${
-              won ? 'win-pulse' : ''
-            }`}
+            className={`sukkah-control ${won ? 'win-pulse' : ''}`}
+            style={{ width: 44 / scale, height: 44 / scale }}
             aria-label="Start again"
           >
-            ↺
+            <ResetIcon />
           </button>
         </div>
 
@@ -218,22 +246,12 @@ export default function App() {
         {burst && (
           <div
             key={`burst-${burst.id}`}
-            className="pointer-events-none absolute z-40 grid place-items-center"
-            style={{ left: burst.x - 44, top: burst.y - 44, width: 88, height: 88, animation: 'burst 900ms ease-out forwards' }}
+            className="sukkah-burst pointer-events-none absolute z-40 grid place-items-center"
+            style={{ left: burst.x - 44, top: burst.y - 44, width: 88, height: 88 }}
           >
-            {burst.kind === 'good' ? (
-              <div className="grid h-20 w-20 place-items-center rounded-full bg-emerald-500 text-5xl font-black text-white shadow-[0_10px_30px_rgba(16,185,129,.6)] ring-4 ring-emerald-200">
-                ✓
-              </div>
-            ) : burst.kind === 'bad' ? (
-              <div className="grid h-20 w-20 place-items-center rounded-full bg-rose-500 text-5xl font-black text-white shadow-[0_10px_30px_rgba(244,63,94,.6)] ring-4 ring-rose-200">
-                ✕
-              </div>
-            ) : (
-              <div className="grid h-20 w-20 place-items-center rounded-full bg-amber-400 text-5xl font-black text-white shadow-[0_10px_30px_rgba(245,158,11,.6)] ring-4 ring-amber-200">
-                ☝️
-              </div>
-            )}
+            <div className={`sukkah-burst__badge sukkah-burst__badge--${burst.kind}`}>
+              <FeedbackIcon kind={burst.kind} />
+            </div>
           </div>
         )}
 
@@ -242,5 +260,73 @@ export default function App() {
             words. The reset button pulses once the sukkah is complete. */}
       </div>
     </div>
+  )
+}
+
+const iconProps = {
+  width: 24,
+  height: 24,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2.2,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+}
+
+function BackIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M19 12H5 M11 6l-6 6 6 6" />
+    </svg>
+  )
+}
+
+function ResetIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M4.7 9A8 8 0 1 1 4 14 M4 4v5h5" />
+    </svg>
+  )
+}
+
+function SoundIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg {...iconProps}>
+      <path d="M11 5 6.5 9H3v6h3.5l4.5 4Z" />
+      {muted ? (
+        <path d="m16 9 5 6 M21 9l-5 6" />
+      ) : (
+        <>
+          <path d="M15 9a4 4 0 0 1 0 6" />
+          <path d="M18 6a8 8 0 0 1 0 12" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function FeedbackIcon({ kind }: { kind: BurstKind }) {
+  if (kind === 'good') {
+    return (
+      <svg {...iconProps} width={44} height={44} strokeWidth={3.2}>
+        <path d="m5 12 4.5 4.5L19 6" />
+      </svg>
+    )
+  }
+  if (kind === 'bad') {
+    return (
+      <svg {...iconProps} width={40} height={40} strokeWidth={3.2}>
+        <path d="M6 6l12 12 M18 6 6 18" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...iconProps} width={42} height={42} strokeWidth={1.9}>
+      <path d="M8 12V5a2 2 0 0 1 4 0v6" />
+      <path d="M12 11a2 2 0 0 1 4 0v1 M16 12a2 2 0 0 1 4 0v3" />
+      <path d="M8 11a2 2 0 0 0-4 0v3c0 5 3 8 8 8h1c4 0 7-3 7-7v-1" />
+    </svg>
   )
 }
