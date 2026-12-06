@@ -5,8 +5,8 @@ Jewish-themed games for kids (roughly 6–10). English only for now.
 **Build a Sukkah** — a wordless backyard scene with objects scattered
 around. Drag the right ones into the sukkah. Kosher objects snap in with a
 green check and a chime; the wrong ones bounce back with a red X and a buzz. A
-high balcony hangs over part of the yard, and schach dropped in its shade is
-rejected — schach has to be under open sky.
+high balcony hangs over part of the yard, and schach dropped in its shade gets
+the amber "not here" — schach has to be under open sky.
 
 **Light the Menorah** — the Hanukkah game. A cutaway living room at dusk:
 two windows and an open door show the street, and the menorah has to go where
@@ -56,8 +56,8 @@ cue for finding chametz.
 | `src/components/SukkahScene.tsx` | The drawing: sky, hedge, house, balcony, timber sukkah frame, filled walls and schach, and the warm festoon-lit night finale. |
 | `src/art/ItemArt.tsx` | The ten hand-drawn SVG objects (one switch, 112×84 viewBox, 3D-shaded to read clearly at game size). |
 | `src/art/patterns.tsx` | SVG patterns for placed materials (wood, stone, bricks, palm, bamboo, pine, log) and scenery gradients. |
-| `src/components/YardItem.tsx` | One draggable object (pointer events, works on mouse, pen and touch); dragging lights only the matching wall or roof guides. |
-| `src/App.tsx` | Game state, hit-testing on drop, SVG feedback bursts, touch-sized HUD controls, celebration. |
+| `src/components/YardItem.tsx` | One draggable object: pointer capture, per-finger tracking, an intentional-drag threshold, and object-centre drops on mouse, pen and touch. Valid drags light only the matching wall or roof guides. |
+| `src/App.tsx` | Game state, hit-testing on drop, SVG feedback bursts, touch-sized HUD controls, screen-reader progress, celebration. |
 
 ### Light the Menorah
 

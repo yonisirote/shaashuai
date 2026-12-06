@@ -83,6 +83,12 @@ const FESTOON_BULBS = [
 ]
 
 export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
+  const wallCount = walls.filter(Boolean).length
+  const roofCount = roof.filter(Boolean).length
+  const sceneLabel = won
+    ? 'The finished sukkah glowing warmly at night'
+    : `A backyard sukkah frame with ${wallCount} of ${WALL_SLOTS.length} walls and ${roofCount} of ${ROOF_SECTIONS.length} roof sections filled`
+
   return (
     <svg
       viewBox={`0 0 ${STAGE.w} ${STAGE.h}`}
@@ -90,7 +96,7 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
       height={STAGE.h}
       className="absolute inset-0"
       role="img"
-      aria-label={won ? 'The finished sukkah glowing warmly at night' : 'A backyard with an empty wooden sukkah frame'}
+      aria-label={sceneLabel}
     >
       <SurfaceDefs />
 
@@ -230,8 +236,8 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
       {!won && (
         <polygon
           points={toPoints(PORCH_ROOF_SLOT)}
-          fill={porchFlash ? 'rgba(217,91,100,.24)' : 'rgba(15,30,54,.07)'}
-          stroke={porchFlash ? '#d95b64' : 'rgba(123,90,56,.5)'}
+          fill={porchFlash ? 'rgba(232,169,61,.24)' : 'rgba(15,30,54,.07)'}
+          stroke={porchFlash ? '#c58b32' : 'rgba(123,90,56,.5)'}
           strokeWidth={porchFlash ? 4.5 : 3.2}
           strokeDasharray="12 9"
           strokeLinecap="round"
@@ -327,9 +333,9 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
         ))}
       </g>
 
-      {/* Red warning highlight when player tries placing schach under the porch */}
+      {/* Amber location hint when valid schach goes under the porch */}
       {porchFlash && (
-        <g stroke="#d95b64" strokeWidth="4" fill="none" strokeLinecap="round">
+        <g stroke="#c58b32" strokeWidth="4" fill="none" strokeLinecap="round">
           <rect x={BALCONY.x - 8} y={BALCONY.y - 6} width={BALCONY.w + 8} height={BALCONY.h + 18} rx="5" />
           {[790, 840, 890].map((ax) => (
             <path key={ax} d={`M${ax},${BALCONY.y + BALCONY.h + 16} V${NEAR.top + 38} m-8,-9 l8,9 l8,-9`} />
@@ -452,7 +458,7 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
             <line x1={x} y1={y} x2={x} y2={y + 8} stroke="#493a29" strokeWidth="2" />
             <circle cx={x} cy={y + 11} r="16" fill="url(#warmGlow)" opacity=".75" />
             <circle
-              className="sukkah-bulb"
+              className={won ? 'sukkah-bulb' : undefined}
               cx={x}
               cy={y + 11}
               r="4.5"

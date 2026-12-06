@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ItemArt } from '../art/ItemArt'
 import type { Item } from '../game/items'
 import { ITEM_SIZE } from '../game/layout'
@@ -19,55 +19,118 @@ interface Props {
   onDrop: (item: Item, clientX: number, clientY: number) => void
 }
 
+interface ActiveDrag {
+  pointerId: number
+  startX: number
+  startY: number
+  centerX: number
+  centerY: number
+  moved: boolean
+}
+
+const DRAG_THRESHOLD_PX = 8
+
 /**
  * A yard object you can pick up and carry.
  *
- * Uses pointer events with window-level listeners rather than HTML5 drag-and-drop,
- * because HTML5 DnD does not work on touch screens at all — and a tablet is a
- * primary target here.
+ * Pointer capture keeps a drag alive off-element and off-window. Window-level
+ * listeners are filtered by pointer id, so a second finger cannot drop the
+ * object held by the first. A small movement threshold keeps taps inert.
  */
 export function YardItem({ item, x, y, scale, rotate = 0, placed, celebrating = false, onPickup, onDrop }: Props) {
-  const start = useRef<{ cx: number; cy: number } | null>(null)
+  const active = useRef<ActiveDrag | null>(null)
+  const cancelDrag = useRef<(() => void) | null>(null)
   const [delta, setDelta] = useState({ dx: 0, dy: 0 })
   const [dragging, setDragging] = useState(false)
 
+  useEffect(() => () => cancelDrag.current?.(), [])
+
+  useEffect(() => {
+    if (celebrating) cancelDrag.current?.()
+  }, [celebrating])
+
   function handleDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (placed || celebrating || start.current) return
+    if (placed || celebrating || active.current || (e.pointerType === 'mouse' && e.button !== 0)) return
     e.preventDefault()
-    start.current = { cx: e.clientX, cy: e.clientY }
-    setDragging(true)
-    setDelta({ dx: 0, dy: 0 })
+
+    const target = e.currentTarget
+    const rect = target.getBoundingClientRect()
+    const pointerId = e.pointerId
+    active.current = {
+      pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      centerX: rect.left + rect.width / 2,
+      centerY: rect.top + rect.height / 2,
+      moved: false,
+    }
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', cancelPointer)
+      window.removeEventListener('blur', cancel)
+      target.removeEventListener('lostpointercapture', lostCapture)
+      try {
+        if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId)
+      } catch {
+        // The browser may already have released capture during cancellation.
+      }
+      active.current = null
+      cancelDrag.current = null
+      setDragging(false)
+      setDelta({ dx: 0, dy: 0 })
+    }
 
     const move = (ev: PointerEvent) => {
-      const origin = start.current
-      if (!origin) return
-      setDelta({ dx: ev.clientX - origin.cx, dy: ev.clientY - origin.cy })
+      const current = active.current
+      if (!current || ev.pointerId !== pointerId) return
+      if (ev.pointerType === 'mouse' && ev.buttons === 0) {
+        cleanup()
+        return
+      }
+      const dx = ev.clientX - current.startX
+      const dy = ev.clientY - current.startY
+      if (!current.moved && dx * dx + dy * dy < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) return
+      if (!current.moved) {
+        current.moved = true
+        setDragging(true)
+      }
+      setDelta({ dx, dy })
     }
 
     const finish = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', cancel)
-      start.current = null
-      setDragging(false)
-      setDelta({ dx: 0, dy: 0 })
-      onDrop(item, ev.clientX, ev.clientY)
+      const current = active.current
+      if (!current || ev.pointerId !== pointerId) return
+      const shouldDrop = current.moved
+      // Judge the object's visible centre, not which edge the child grabbed.
+      const clientX = current.centerX + ev.clientX - current.startX
+      const clientY = current.centerY + ev.clientY - current.startY
+      cleanup()
+      if (shouldDrop) onDrop(item, clientX, clientY)
     }
 
-    const cancel = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', cancel)
-      start.current = null
-      setDragging(false)
-      setDelta({ dx: 0, dy: 0 })
+    const cancelPointer = (ev: PointerEvent) => {
+      if (ev.pointerId === pointerId) cleanup()
     }
 
-    // Listeners go on before the pickup sound: if audio ever throws, the drag
-    // still has to work.
+    const lostCapture = (ev: PointerEvent) => {
+      if (ev.pointerId === pointerId) cleanup()
+    }
+
+    const cancel = () => cleanup()
+
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', finish)
-    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('pointercancel', cancelPointer)
+    window.addEventListener('blur', cancel)
+    target.addEventListener('lostpointercapture', lostCapture)
+    cancelDrag.current = cleanup
+    try {
+      target.setPointerCapture(pointerId)
+    } catch {
+      // Window listeners are the fallback on older touch browsers.
+    }
     onPickup()
   }
 
@@ -77,6 +140,7 @@ export function YardItem({ item, x, y, scale, rotate = 0, placed, celebrating = 
     <div
       data-item={item.id}
       data-role={item.role}
+      data-valid={item.valid}
       aria-label={item.label}
       aria-hidden={celebrating || undefined}
       onPointerDown={handleDown}

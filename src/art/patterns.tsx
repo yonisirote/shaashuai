@@ -49,10 +49,10 @@ export function SurfaceDefs() {
         <path d="M4 30Q20 21 48 5" stroke="#b0be62" strokeWidth=".9" fill="none" opacity=".75" />
       </pattern>
 
-      <pattern id="roof-bamboo" width="13" height="32" patternUnits="userSpaceOnUse">
-        <rect x="1.5" y="0" width="10" height="32" fill="#aec05f" />
-        <rect x="1.5" y="0" width="10" height="32" fill="none" stroke="#7f9142" strokeWidth="1.6" />
-        <path d="M1.5,12 H11.5 M1.5,24 H11.5" stroke="#8f9f4a" strokeWidth="1.4" />
+      <pattern id="roof-bamboo" width="32" height="13" patternUnits="userSpaceOnUse">
+        <rect x="0" y="1.5" width="32" height="10" fill="#aec05f" />
+        <rect x="0" y="1.5" width="32" height="10" fill="none" stroke="#7f9142" strokeWidth="1.6" />
+        <path d="M12 1.5V11.5 M24 1.5V11.5" stroke="#8f9f4a" strokeWidth="1.4" />
       </pattern>
 
       <pattern id="roof-pine" width="22" height="24" patternUnits="userSpaceOnUse">

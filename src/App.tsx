@@ -5,6 +5,7 @@ import { ITEMS, type Item } from './game/items'
 import {
   BALCONY_SHADOW,
   FAR,
+  NEAR,
   ROOF_BAND,
   ROOF_SECTIONS,
   SCATTER,
@@ -117,10 +118,11 @@ export default function App() {
       return
     }
 
-    // Valid schach, but in the balcony's shade. Location rule, not object rule.
+    // Valid schach, but in the balcony's shade. This is a location hint, not
+    // a rejection of the object itself, so it uses the same amber language.
     if (underBalcony && item.role === 'schach') {
-      sfx.wrong()
-      flash(x, y, 'bad')
+      sfx.hint()
+      flash(x, y, 'hint')
       if (porchTimer.current) window.clearTimeout(porchTimer.current)
       setPorchFlash(true)
       porchTimer.current = window.setTimeout(() => setPorchFlash(false), 1100)
@@ -129,9 +131,12 @@ export default function App() {
 
     if (item.role === 'wall') {
       // A wall dropped on the open ceiling is the right object in the wrong
-      // place. Only the middle of the roof counts here, so a wall dropped on
-      // the tall side walls (they reach higher in screen space) still works.
-      const onRoofPlane = y < FAR.top && x > FAR.left && x < FAR.right
+      // place. Follow the trapezoid's widening edges toward the viewer rather
+      // than testing only the narrower far edge.
+      const roofT = (y - NEAR.top) / (FAR.top - NEAR.top)
+      const roofLeft = NEAR.left + (FAR.left - NEAR.left) * roofT
+      const roofRight = NEAR.right + (FAR.right - NEAR.right) * roofT
+      const onRoofPlane = roofT >= 0 && roofT <= 1 && x >= roofLeft && x <= roofRight
       if (onRoofPlane) {
         sfx.hint()
         flash(x, y, 'hint')
@@ -228,6 +233,7 @@ export default function App() {
             className="sukkah-control"
             style={{ width: 44 / scale, height: 44 / scale }}
             aria-label={isMuted ? 'Unmute' : 'Mute'}
+            aria-pressed={isMuted}
           >
             <SoundIcon muted={isMuted} />
           </button>
@@ -257,7 +263,12 @@ export default function App() {
 
         {/* The finished sukkah is the whole reward: night falls, the house
             windows warm up and stars appear through the schach. No card, no
-            words. The reset button pulses once the sukkah is complete. */}
+            visible words. The reset button pulses once the sukkah is complete. */}
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {won
+            ? 'The sukkah is complete. The lights glow inside and night has fallen.'
+            : `${wallCount + roofCount} of ${WALL_SLOTS.length + ROOF_SECTIONS.length} pieces placed. ${wallCount} of ${WALL_SLOTS.length} walls and ${roofCount} of ${ROOF_SECTIONS.length} roof sections.`}
+        </div>
       </div>
     </div>
   )
@@ -323,7 +334,7 @@ function FeedbackIcon({ kind }: { kind: BurstKind }) {
     )
   }
   return (
-    <svg {...iconProps} width={42} height={42} strokeWidth={1.9}>
+    <svg {...iconProps} width={42} height={42} strokeWidth={2.4}>
       <path d="M8 12V5a2 2 0 0 1 4 0v6" />
       <path d="M12 11a2 2 0 0 1 4 0v1 M16 12a2 2 0 0 1 4 0v3" />
       <path d="M8 11a2 2 0 0 0-4 0v3c0 5 3 8 8 8h1c4 0 7-3 7-7v-1" />
