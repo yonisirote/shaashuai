@@ -21,6 +21,44 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ------------------------------------------------------------ Home */
+
+.home-cloud {
+  animation: home-drift 26s ease-in-out infinite alternate;
+}
+
+.home-cloud--slow {
+  animation-duration: 38s;
+}
+
+@keyframes home-drift {
+  from {
+    transform: translateX(-16px);
+  }
+  to {
+    transform: translateX(20px);
+  }
+}
+
+.home-sun__rays {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+  animation: home-spin 48s linear infinite;
+}
+
+@keyframes home-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-cloud,
+  .home-sun__rays {
+    animation: none;
+  }
+}
+
 /* ------------------------------------------------------------ Sukkah */
 
 .sukkah-stage {
