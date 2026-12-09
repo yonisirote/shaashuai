@@ -4,7 +4,10 @@ import App from './App'
 import Home from './Home'
 import HanukkahGame from './hanukkah/HanukkahGame'
 import PesachGame from './pesach/PesachGame'
+import { warmAudio } from './lib/sound'
 import './styles.css'
+
+warmAudio()
 
 function Root() {
   const [hash, setHash] = useState(window.location.hash)

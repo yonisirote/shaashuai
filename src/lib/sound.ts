@@ -42,20 +42,39 @@ export function setMuted(next: boolean) {
   if (muted) stopChametz()
 }
 
+/** Creating the audio device can stall the very tap that makes the first
+ *  sound by tens of milliseconds. Build it in an idle moment instead: the
+ *  context stays silent and asleep until a real gesture wakes it. If a browser
+ *  refuses the early creation, the next real sound simply builds it as before. */
+export function warmAudio() {
+  if (muted || ctx) return
+  const warm = () => {
+    if (!muted && !ctx) ctx = makeContext()
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(warm, { timeout: 2500 })
+  } else {
+    window.setTimeout(warm, 1200)
+  }
+}
+
+function makeContext(): AudioContext | null {
+  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctor) return null
+  try {
+    return new Ctor()
+  } catch {
+    // Audio can be unavailable (autoplay policy, too many contexts). Sound is
+    // a nice-to-have: never let it break the game.
+    return null
+  }
+}
+
 function audio(): AudioContext | null {
   if (muted) return null
-  if (!ctx) {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctor) return null
-    try {
-      ctx = new Ctor()
-    } catch {
-      // Audio can be unavailable (autoplay policy, too many contexts). Sound is
-      // a nice-to-have: never let it break the game.
-      return null
-    }
-  }
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (!ctx) ctx = makeContext()
+  if (!ctx) return null
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
   return ctx
 }
 

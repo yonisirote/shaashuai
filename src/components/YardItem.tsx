@@ -42,6 +42,10 @@ export function YardItem({ item, x, y, scale, rotate = 0, placed, celebrating = 
   const cancelDrag = useRef<(() => void) | null>(null)
   const [delta, setDelta] = useState({ dx: 0, dy: 0 })
   const [dragging, setDragging] = useState(false)
+  /** Pointer samples can arrive faster than the display refreshes; paint the
+   *  latest one at most once per frame instead of re-rendering per event. */
+  const deltaLive = useRef({ dx: 0, dy: 0 })
+  const deltaFrame = useRef<number | null>(null)
 
   useEffect(() => () => cancelDrag.current?.(), [])
 
@@ -78,6 +82,11 @@ export function YardItem({ item, x, y, scale, rotate = 0, placed, celebrating = 
       }
       active.current = null
       cancelDrag.current = null
+      if (deltaFrame.current !== null) {
+        window.cancelAnimationFrame(deltaFrame.current)
+        deltaFrame.current = null
+      }
+      deltaLive.current = { dx: 0, dy: 0 }
       setDragging(false)
       setDelta({ dx: 0, dy: 0 })
     }
@@ -96,7 +105,13 @@ export function YardItem({ item, x, y, scale, rotate = 0, placed, celebrating = 
         current.moved = true
         setDragging(true)
       }
-      setDelta({ dx, dy })
+      deltaLive.current = { dx, dy }
+      if (deltaFrame.current === null) {
+        deltaFrame.current = window.requestAnimationFrame(() => {
+          deltaFrame.current = null
+          setDelta(deltaLive.current)
+        })
+      }
     }
 
     const finish = (ev: PointerEvent) => {

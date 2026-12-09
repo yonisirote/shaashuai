@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { SurfaceDefs } from '../art/patterns'
 import { ITEM_BY_ID } from '../game/items'
 import {
@@ -93,7 +94,7 @@ const FESTOON_BULBS = [
   [636, 352],
 ]
 
-export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
+export const SukkahScene = memo(function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
   const wallCount = walls.filter(Boolean).length
   const roofCount = roof.filter(Boolean).length
   const sceneLabel = won
@@ -525,4 +526,4 @@ export function SukkahScene({ walls, roof, won, porchFlash = false }: Props) {
       ))}
     </svg>
   )
-}
+})

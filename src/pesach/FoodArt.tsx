@@ -5,6 +5,7 @@
  * art is drawn.
  */
 
+import { memo } from 'react'
 import type { FoodId } from './layout'
 
 const OUT = '#3b2517'
@@ -16,14 +17,14 @@ const line = {
   strokeLinecap: 'round' as const,
 }
 
-export function FoodArt({ id, size = 74 }: { id: FoodId; size?: number }) {
+export const FoodArt = memo(function FoodArt({ id, size = 74 }: { id: FoodId; size?: number }) {
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} style={{ overflow: 'visible' }} aria-hidden>
       <ellipse cx={50} cy={88} rx={32} ry={4.6} fill="rgba(0,0,0,.28)" />
       {render(id)}
     </svg>
   )
-}
+})
 
 function render(id: FoodId) {
   switch (id) {

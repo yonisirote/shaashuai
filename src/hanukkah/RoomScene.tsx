@@ -15,6 +15,7 @@
  * built out of layered gradients, bevels and contact shadows. No external art.
  */
 
+import { memo } from 'react'
 import { BACK_WALL, COUCH, DOORWAY, DOOR_STOOL, GROUND_Y, MENORAH_START, SIDEBOARD, SPOT_BY_ID, STAGE, TABLE, WINDOW_A, WINDOW_B, type Spot } from './layout'
 import { MenorahArt, type MenorahCandles } from './MenorahArt'
 
@@ -32,7 +33,7 @@ interface Props {
   staticMenorah?: boolean
 }
 
-export function RoomScene({ spot, dragging, finale, finaleCandles, staticMenorah = false }: Props) {
+export const RoomScene = memo(function RoomScene({ spot, dragging, finale, finaleCandles, staticMenorah = false }: Props) {
   const showOpenCue = dragging && !finale
 
   return (
@@ -413,7 +414,7 @@ export function RoomScene({ spot, dragging, finale, finaleCandles, staticMenorah
       )}
     </svg>
   )
-}
+})
 
 // ---------------------------------------------------------------- openings
 

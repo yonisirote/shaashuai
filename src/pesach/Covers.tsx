@@ -5,6 +5,7 @@
  * tall wardrobe door.
  */
 
+import { memo } from 'react'
 import type { CoverKind } from './layout'
 
 const OUT = '#2a1b12'
@@ -16,13 +17,13 @@ const line = {
   strokeLinecap: 'round' as const,
 }
 
-export function CoverArt({ kind }: { kind: CoverKind }) {
+export const CoverArt = memo(function CoverArt({ kind }: { kind: CoverKind }) {
   return (
     <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" style={{ overflow: 'visible' }} aria-hidden>
       {render(kind)}
     </svg>
   )
-}
+})
 
 function render(kind: CoverKind) {
   switch (kind) {

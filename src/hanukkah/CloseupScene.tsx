@@ -15,7 +15,7 @@
  * trick the sukkah game uses for its objects.
  */
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { CANDLE_COLORS, CUP_X, SHAMASH_X, STAGE, TRAY, type Spot } from './layout'
 import { Candle, Flame, MenorahArt } from './MenorahArt'
 import { StreetView } from './RoomScene'
@@ -62,11 +62,30 @@ export function CloseupScene(props: Props) {
   const onShamashTouchRef = useRef(onShamashTouch)
   onShamashTouchRef.current = onShamashTouch
 
-  /** A candle in the child's hand (from the tray or lifted off the menorah). */
-  const [dragCandle, setDragCandle] = useState<{ x: number; y: number; color: string } | null>(null)
-  const [dragMatch, setDragMatch] = useState<{ x: number; y: number } | null>(null)
+  /** What is in the child's hand. The position deliberately lives in a ref:
+   *  a pointer move only rewrites one SVG transform, instead of re-rendering
+   *  the whole room (hundreds of nodes) for every touch sample. */
+  const [dragCandle, setDragCandle] = useState<{ color: string } | null>(null)
+  const [dragMatch, setDragMatch] = useState(false)
   /** The lit shamash, carried flame-and-all to the other candles. */
-  const [dragShamash, setDragShamash] = useState<{ x: number; y: number } | null>(null)
+  const [dragShamash, setDragShamash] = useState(false)
+  /** The cup under the carried candle. Kept in a ref and painted straight
+   *  into the highlight ellipses: crossing a cup must not re-render the room. */
+  const hoverCupLive = useRef<number | null>(null)
+  const hoverGlowRefs = useRef<(SVGEllipseElement | null)[]>([])
+  const hoverRingRefs = useRef<(SVGEllipseElement | null)[]>([])
+  const cancelDrag = useRef<(() => void) | null>(null)
+
+  const dragPos = useRef<{ x: number; y: number } | null>(null)
+  const dragKind = useRef<'candle' | 'match' | 'shamash' | null>(null)
+  const dragFrame = useRef<number | null>(null)
+  const dragCandleG = useRef<SVGGElement | null>(null)
+  const dragMatchG = useRef<SVGGElement | null>(null)
+  const dragShamashG = useRef<SVGGElement | null>(null)
+  const dragTiltG = useRef<SVGGElement | null>(null)
+
+  // Leaving the close-up mid-drag must not leave window listeners behind.
+  useEffect(() => () => cancelDrag.current?.(), [])
 
   /** When the last candle catches while the shamash is still held, it glides
    *  home and keeps burning — it never goes out mid-air. */
@@ -75,7 +94,8 @@ export function CloseupScene(props: Props) {
   // capture where the hand is the moment the night completes
   useEffect(() => {
     if (subPhase === 'burning' && dragShamash) {
-      setReturning({ dx: dragShamash.x - SHAMASH_X, dy: dragShamash.y + 56 - 460, animating: false })
+      const p = dragPos.current
+      if (p) setReturning({ dx: p.x - SHAMASH_X, dy: p.y + 56 - 460, animating: false })
     }
     // dragShamash is read at the flip only; the flame then travels without it.
   }, [subPhase])
@@ -99,59 +119,131 @@ export function CloseupScene(props: Props) {
     if (subPhase === 'candles') setReturning(null)
   }, [subPhase])
 
-  const toStage = (clientX: number, clientY: number) => {
-    const rect = stageRef.current?.getBoundingClientRect()
-    if (!rect) return null
+  /** Stage coords from a viewport point. The rect is measured once per drag,
+   *  never inside pointermove, so a move cannot force a layout of the room. */
+  function toStage(rect: DOMRect, clientX: number, clientY: number) {
     const s = rect.width / STAGE.w
+    if (!s) return null
     return { x: (clientX - rect.left) / s, y: (clientY - rect.top) / s }
   }
+
+  /** Write the carried object's position straight into the SVG. One rAF at
+   *  most per frame, and never a React render of the scene behind it. */
+  function paintDrag() {
+    dragFrame.current = null
+    const p = dragPos.current
+    const kind = dragKind.current
+    if (!p || !kind) return
+    const g = kind === 'candle' ? dragCandleG.current : kind === 'match' ? dragMatchG.current : dragShamashG.current
+    if (!g) return
+    g.setAttribute('transform', `translate(${p.x} ${p.y})`)
+    if (kind === 'shamash' && dragTiltG.current) {
+      const tilt = Math.max(-22, Math.min(22, (p.x - SHAMASH_X) / 7))
+      dragTiltG.current.setAttribute('transform', `rotate(${tilt} 0 -65)`)
+    }
+  }
+
+  function queuePaint() {
+    if (dragFrame.current !== null) return
+    dragFrame.current = window.requestAnimationFrame(paintDrag)
+  }
+
+  /** Warm the cup nearest the hand. Opacity is written straight onto the two
+   *  highlight ellipses per cup, so crossing one never re-renders the room. */
+  function paintHover(cup: number | null) {
+    const glow = hoverGlowRefs.current
+    const ring = hoverRingRefs.current
+    for (let i = 0; i < glow.length; i++) {
+      glow[i]?.setAttribute('opacity', cup === i ? (i === 8 ? '0.55' : '0.5') : '0.16')
+      ring[i]?.setAttribute('opacity', cup === i ? '0.95' : '0.28')
+    }
+  }
+
+  // A wick catching mid-drag re-renders the scene; refresh the carried
+  // object's transform and the landing cue after every commit so they do
+  // not snap back.
+  useLayoutEffect(() => {
+    if (dragKind.current) {
+      paintDrag()
+      paintHover(hoverCupLive.current)
+    }
+  })
 
   /** Window listeners like YardItem: works with mouse, pen and touch. */
   function startDrag(
     e: React.PointerEvent,
+    kind: 'candle' | 'match' | 'shamash',
     begin: () => void,
-    follow: (p: { x: number; y: number }) => void,
     end: (clientX: number, clientY: number) => void,
     touch?: (clientX: number, clientY: number) => void,
   ) {
+    if (dragKind.current) return
     e.preventDefault()
-    const p = toStage(e.clientX, e.clientY)
-    if (p) follow(p)
-    begin()
+    const rect = stageRef.current?.getBoundingClientRect() ?? null
+    const p = rect ? toStage(rect, e.clientX, e.clientY) : null
 
-    const move = (ev: PointerEvent) => {
-      const q = toStage(ev.clientX, ev.clientY)
-      if (q) follow(q)
-      if (touch) touch(ev.clientX, ev.clientY)
+    dragKind.current = kind
+    dragPos.current = p
+    if (kind === 'candle' && p) {
+      const cup = nearestCup(p)
+      hoverCupLive.current = cup
+      paintHover(cup)
     }
-    const finish = (ev: PointerEvent) => {
-      cleanup()
-      setDragCandle(null)
-      setDragMatch(null)
-      setDragShamash(null)
-      end(ev.clientX, ev.clientY)
-    }
-    const cancel = () => {
-      cleanup()
-      setDragCandle(null)
-      setDragMatch(null)
-      setDragShamash(null)
-    }
+    begin()
+    queuePaint()
+
     const cleanup = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', finish)
       window.removeEventListener('pointercancel', cancel)
+      if (dragFrame.current !== null) {
+        window.cancelAnimationFrame(dragFrame.current)
+        dragFrame.current = null
+      }
+      cancelDrag.current = null
+      dragKind.current = null
+      dragPos.current = null
+      hoverCupLive.current = null
+      paintHover(null)
+      setDragCandle(null)
+      setDragMatch(false)
+      setDragShamash(false)
     }
+    const move = (ev: PointerEvent) => {
+      const q = rect ? toStage(rect, ev.clientX, ev.clientY) : null
+      if (q) {
+        dragPos.current = q
+        queuePaint()
+        if (kind === 'candle') {
+          const cup = nearestCup(q)
+          if (cup !== hoverCupLive.current) {
+            hoverCupLive.current = cup
+            paintHover(cup)
+          }
+        }
+      }
+      if (touch) touch(ev.clientX, ev.clientY)
+    }
+    const finish = (ev: PointerEvent) => {
+      cleanup()
+      end(ev.clientX, ev.clientY)
+    }
+    const cancel = () => cleanup()
+
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', finish)
     window.addEventListener('pointercancel', cancel)
+    cancelDrag.current = cleanup
   }
 
   function grabTrayCandle(e: React.PointerEvent<HTMLDivElement>, color: string) {
     startDrag(
       e,
-      onTrayGrab,
-      (p) => setDragCandle({ ...p, color }),
+      'candle',
+      () => {
+        setDragCandle({ color })
+        onTrayGrab()
+      },
       (cx, cy) => onCandleDrop(color, cx, cy),
     )
   }
@@ -161,8 +253,11 @@ export function CloseupScene(props: Props) {
     if (!color) return
     startDrag(
       e,
-      () => onCupGrab(cup),
-      (p) => setDragCandle({ ...p, color }),
+      'candle',
+      () => {
+        setDragCandle({ color })
+        onCupGrab(cup)
+      },
       (cx, cy) => onCandleDrop(color, cx, cy),
     )
   }
@@ -171,15 +266,26 @@ export function CloseupScene(props: Props) {
     // Lighting happens on touch, not on release: end is a no-op.
     startDrag(
       e,
-      onShamashGrab,
-      setDragShamash,
+      'shamash',
+      () => {
+        setDragShamash(true)
+        onShamashGrab()
+      },
       () => {},
       (cx, cy) => onShamashTouchRef.current(cx, cy),
     )
   }
 
   function grabMatch(e: React.PointerEvent<HTMLDivElement>) {
-    startDrag(e, onMatchPickup, setDragMatch, onMatchDrop)
+    startDrag(
+      e,
+      'match',
+      () => {
+        setDragMatch(true)
+        onMatchPickup()
+      },
+      onMatchDrop,
+    )
   }
 
   const candlePhase = subPhase === 'candles'
@@ -206,8 +312,6 @@ export function CloseupScene(props: Props) {
     }
     return best
   }
-
-  const hoverCup = dragCandle ? nearestCup(dragCandle) : null
 
   /** The tray widens with the colour set; keep its glow and shadow centred. */
   const trayW = CANDLE_COLORS.length * 31 + 14
@@ -718,12 +822,12 @@ export function CloseupScene(props: Props) {
           <g pointerEvents="none">
             {CUP_X.map((x, i) => (
               <g key={`hover-${i}`}>
-                <ellipse cx={x} cy={574} rx={26} ry={9} fill="url(#hk-warmSpill)" opacity={hoverCup === i ? 0.5 : 0.16} style={{ transition: 'opacity .12s ease' }} />
-                <ellipse cx={x} cy={574} rx={19} ry={6.5} fill="none" stroke="#ffe0a8" strokeWidth={2.4} opacity={hoverCup === i ? 0.95 : 0.28} style={{ transition: 'opacity .12s ease' }} />
+                <ellipse ref={(el) => { hoverGlowRefs.current[i] = el }} cx={x} cy={574} rx={26} ry={9} fill="url(#hk-warmSpill)" opacity={0.16} style={{ transition: 'opacity .12s ease' }} />
+                <ellipse ref={(el) => { hoverRingRefs.current[i] = el }} cx={x} cy={574} rx={19} ry={6.5} fill="none" stroke="#ffe0a8" strokeWidth={2.4} opacity={0.28} style={{ transition: 'opacity .12s ease' }} />
               </g>
             ))}
-            <ellipse cx={SHAMASH_X} cy={461} rx={30} ry={10} fill="url(#hk-warmSpill)" opacity={hoverCup === 8 ? 0.55 : 0.16} style={{ transition: 'opacity .12s ease' }} />
-            <ellipse cx={SHAMASH_X} cy={461} rx={22} ry={7} fill="none" stroke="#ffe0a8" strokeWidth={2.4} opacity={hoverCup === 8 ? 0.95 : 0.28} style={{ transition: 'opacity .12s ease' }} />
+            <ellipse ref={(el) => { hoverGlowRefs.current[8] = el }} cx={SHAMASH_X} cy={461} rx={30} ry={10} fill="url(#hk-warmSpill)" opacity={0.16} style={{ transition: 'opacity .12s ease' }} />
+            <ellipse ref={(el) => { hoverRingRefs.current[8] = el }} cx={SHAMASH_X} cy={461} rx={22} ry={7} fill="none" stroke="#ffe0a8" strokeWidth={2.4} opacity={0.28} style={{ transition: 'opacity .12s ease' }} />
           </g>
         )}
 
@@ -770,15 +874,19 @@ export function CloseupScene(props: Props) {
 
         {/* a whole candle, carried from the box or lifted off the menorah */}
         {dragCandle && (
-          <g className="hk-drag-lift" style={{ filter: 'drop-shadow(0 16px 12px rgba(0,0,0,.35))' }}>
-            <ellipse cx={dragCandle.x} cy={dragCandle.y + 48} rx={26} ry={7} fill="url(#hk-warmSpill)" opacity=".35" />
-            <Candle x={dragCandle.x} baseY={dragCandle.y + 44} h={88} color={dragCandle.color} burning={false} />
+          <g ref={dragCandleG} transform="translate(-9999 -9999)">
+            <g className="hk-drag-lift" style={{ filter: 'drop-shadow(0 16px 12px rgba(0,0,0,.35))' }}>
+              <ellipse cx={0} cy={48} rx={26} ry={7} fill="url(#hk-warmSpill)" opacity=".35" />
+              <Candle x={0} baseY={44} h={88} color={dragCandle.color} burning={false} />
+            </g>
           </g>
         )}
 
         {/* the match, carried to the shamash */}
         {dragMatch && (
-          <Match from={{ x: dragMatch.x - 60, y: dragMatch.y + 44 }} to={{ x: dragMatch.x - 5, y: dragMatch.y + 2 }} lit />
+          <g ref={dragMatchG} transform="translate(-9999 -9999)">
+            <Match from={{ x: -60, y: 44 }} to={{ x: -5, y: 2 }} lit />
+          </g>
         )}
 
         {/* the lit shamash itself, carried to each wick. It tips at an angle
@@ -786,17 +894,16 @@ export function CloseupScene(props: Props) {
             wick and the candle leans back toward the menorah. Once the last
             candle catches it is no longer in the child's hand. */}
         {dragShamash && !burning && (
-          <g style={{ filter: 'drop-shadow(0 16px 12px rgba(0,0,0,.35))' }}>
-            <ellipse cx={dragShamash.x} cy={dragShamash.y - 65} rx={56} ry={56} fill="url(#hk-candleHalo)" opacity=".55" />
-            {(() => {
-              const tilt = Math.max(-22, Math.min(22, (dragShamash.x - SHAMASH_X) / 7))
-              return (
-                <g transform={`rotate(${tilt.toFixed(1)} ${dragShamash.x} ${(dragShamash.y - 65).toFixed(1)})`}>
-                  <Candle x={dragShamash.x} baseY={dragShamash.y + 56} h={112} color={shamashColor ?? '#f5c542'} burning={false} />
-                  <Flame x={dragShamash.x} y={dragShamash.y - 65} delay={0} />
-                </g>
-              )
-            })()}
+          <g
+            ref={dragShamashG}
+            transform="translate(-9999 -9999)"
+            style={{ filter: 'drop-shadow(0 16px 12px rgba(0,0,0,.35))' }}
+          >
+            <ellipse cx={0} cy={-65} rx={56} ry={56} fill="url(#hk-candleHalo)" opacity=".55" />
+            <g ref={dragTiltG}>
+              <Candle x={0} baseY={56} h={112} color={shamashColor ?? '#f5c542'} burning={false} />
+              <Flame x={0} y={-65} delay={0} />
+            </g>
           </g>
         )}
         {/* the shamash gliding home after the last candle caught: it keeps

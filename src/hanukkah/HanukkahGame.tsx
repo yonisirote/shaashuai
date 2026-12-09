@@ -17,7 +17,7 @@
  * returns the whole game to the opening room at night one.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { distanceSq, inRect } from '../game/layout'
 import { setMuted, sfx } from '../lib/sound'
 import { CloseupScene } from './CloseupScene'
@@ -72,6 +72,9 @@ export default function HanukkahGame() {
   } | null>(null)
 
   const stageRef = useRef<HTMLDivElement>(null)
+  /** Measured on first use and invalidated on resize: reading the stage rect
+   *  on every pointermove would force a layout of the whole room. */
+  const stageRect = useRef<{ left: number; top: number; ratio: number } | null>(null)
   const burstTimer = useRef<number | null>(null)
   const rejectTimer = useRef<number | null>(null)
   const puffTimer = useRef<number | null>(null)
@@ -86,16 +89,31 @@ export default function HanukkahGame() {
   // Fit the fixed 1200x760 stage to whatever screen we are on.
   useEffect(() => {
     const fit = () => {
+      stageRect.current = null
       setScale(Math.min(window.innerWidth / STAGE.w, window.innerHeight / STAGE.h) * 0.99)
+    }
+    const invalidate = () => {
+      stageRect.current = null
     }
     fit()
     window.addEventListener('resize', fit)
     window.addEventListener('orientationchange', fit)
+    const viewport = window.visualViewport
+    viewport?.addEventListener('resize', invalidate)
+    viewport?.addEventListener('scroll', invalidate)
     return () => {
       window.removeEventListener('resize', fit)
       window.removeEventListener('orientationchange', fit)
+      viewport?.removeEventListener('resize', invalidate)
+      viewport?.removeEventListener('scroll', invalidate)
     }
   }, [])
+
+  // The scaled stage moved: forget the cached rect once the new transform is
+  // committed, so the next pointer maps against the real screen position.
+  useLayoutEffect(() => {
+    stageRect.current = null
+  }, [scale])
 
   // The zoom into the chosen spot.
   useEffect(() => {
@@ -134,10 +152,14 @@ export default function HanukkahGame() {
   }
 
   function toStage(clientX: number, clientY: number) {
-    const rect = stageRef.current?.getBoundingClientRect()
-    if (!rect) return null
-    const s = rect.width / STAGE.w
-    return { x: (clientX - rect.left) / s, y: (clientY - rect.top) / s }
+    if (!stageRect.current) {
+      const rect = stageRef.current?.getBoundingClientRect()
+      if (!rect) return null
+      stageRect.current = { left: rect.left, top: rect.top, ratio: rect.width / STAGE.w }
+    }
+    const r = stageRect.current
+    if (!r.ratio) return null
+    return { x: (clientX - r.left) / r.ratio, y: (clientY - r.top) / r.ratio }
   }
 
   function handleMenorahDrop(clientX: number, clientY: number) {
@@ -569,6 +591,12 @@ function MenorahItem({
   const start = useRef<{ cx: number; cy: number } | null>(null)
   const [delta, setDelta] = useState({ dx: 0, dy: 0 })
   const [dragging, setDragging] = useState(false)
+  /** One carried-object render per frame at most, like YardItem. */
+  const deltaLive = useRef({ dx: 0, dy: 0 })
+  const deltaFrame = useRef<number | null>(null)
+  const cancelDrag = useRef<(() => void) | null>(null)
+
+  useEffect(() => () => cancelDrag.current?.(), [])
 
   function handleDown(e: React.PointerEvent<HTMLDivElement>) {
     if (start.current) return
@@ -580,28 +608,37 @@ function MenorahItem({
     const move = (ev: PointerEvent) => {
       const origin = start.current
       if (!origin) return
-      setDelta({ dx: ev.clientX - origin.cx, dy: ev.clientY - origin.cy })
+      deltaLive.current = { dx: ev.clientX - origin.cx, dy: ev.clientY - origin.cy }
+      if (deltaFrame.current === null) {
+        deltaFrame.current = window.requestAnimationFrame(() => {
+          deltaFrame.current = null
+          setDelta(deltaLive.current)
+        })
+      }
+    }
+    const cleanup = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', cancel)
+      if (deltaFrame.current !== null) {
+        window.cancelAnimationFrame(deltaFrame.current)
+        deltaFrame.current = null
+      }
+      cancelDrag.current = null
+      start.current = null
+      deltaLive.current = { dx: 0, dy: 0 }
+      setDragging(false)
+      setDelta({ dx: 0, dy: 0 })
     }
     const finish = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', cancel)
-      start.current = null
-      setDragging(false)
-      setDelta({ dx: 0, dy: 0 })
+      cleanup()
       onDrop(ev.clientX, ev.clientY)
     }
-    const cancel = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', cancel)
-      start.current = null
-      setDragging(false)
-      setDelta({ dx: 0, dy: 0 })
-    }
+    const cancel = () => cleanup()
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', finish)
     window.addEventListener('pointercancel', cancel)
+    cancelDrag.current = cleanup
     onPickup()
   }
 

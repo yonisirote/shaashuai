@@ -5,6 +5,7 @@
  * a spot's hit area and its art can never drift apart.
  */
 
+import { memo } from 'react'
 import { CarRoom } from './CarRoom'
 import { BACK_WALL, GROUND_Y, STAGE, type RoomDef, type RoomId } from './layout'
 
@@ -18,7 +19,10 @@ const WINDOWS: Partial<Record<RoomId, { x: number; y: number; w: number; h: numb
   storage: { x: 892, y: 118, w: 118, h: 108 },
 }
 
-export function RoomArt({ room }: { room: RoomDef }) {
+/** The room is hundreds of nodes but only changes when the room does: opening
+ *  a cover must not rebuild it. The room objects come from the constant
+ *  ROOMS table, so the prop identity is stable. */
+export const RoomArt = memo(function RoomArt({ room }: { room: RoomDef }) {
   if (room.id === 'car') return <CarRoom />
 
   const p = room.palette
@@ -118,7 +122,7 @@ export function RoomArt({ room }: { room: RoomDef }) {
       {room.id === 'garage' && <Garage />}
     </svg>
   )
-}
+})
 
 // ---------------------------------------------------------------- shared
 

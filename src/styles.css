@@ -59,6 +59,33 @@ body {
   }
 }
 
+/* The gallery holds three complete scenes at once. Every flicker, snowflake
+   and glowing slot running together costs more than the rest of the page, so
+   the art rests until a card is hovered or focused. */
+.game-preview * {
+  animation-play-state: paused !important;
+}
+
+@media (hover: hover) {
+  .game-preview:hover * {
+    animation-play-state: running !important;
+  }
+}
+
+.game-preview:focus-visible * {
+  animation-play-state: running !important;
+}
+
+/* With a card live, hold the backdrop still: the card's paint and the
+   drifting clouds together are what push the frame over budget, and nobody
+   is watching the background while choosing a game. */
+body:has(.game-preview:hover) .home-cloud,
+body:has(.game-preview:hover) .home-sun__rays,
+body:has(.game-preview:focus-visible) .home-cloud,
+body:has(.game-preview:focus-visible) .home-sun__rays {
+  animation-play-state: paused;
+}
+
 /* ------------------------------------------------------------ Sukkah */
 
 .sukkah-stage {
@@ -75,8 +102,6 @@ body {
   color: #34453f;
   background: rgba(255, 251, 238, 0.9);
   box-shadow: 0 5px 16px rgba(25, 42, 37, 0.2), inset 0 1px 0 #fff;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   transition: transform 150ms ease, background 150ms ease, box-shadow 150ms ease;
 }
 
@@ -461,6 +486,13 @@ body {
   animation: hk-snow var(--dur, 5s) linear infinite;
 }
 
+/* While the menorah is in hand the snow is the one always-repainting layer
+   behind the moving object. Freezing it for a short carry is invisible over
+   the window, and gives the drag the whole frame. */
+.hk-stage:has(.cursor-grabbing) .hk-snow {
+  animation-play-state: paused;
+}
+
 /* the night ends: candles melt down while still lit — the flame rides
    down with the shrinking wax and dies only when it is gone */
 @keyframes hk-burn {
@@ -690,7 +722,6 @@ body {
     inset 0 -2px 5px rgba(150, 92, 24, 0.16),
     0 8px 20px rgba(40, 22, 5, 0.26),
     0 0 20px rgba(255, 190, 90, 0.16);
-  backdrop-filter: blur(8px);
 }
 
 .hk-night-badge__icon {

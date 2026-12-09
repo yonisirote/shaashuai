@@ -41,7 +41,7 @@ export default function Home() {
               <a
                 key={href}
                 href={href}
-                className="group relative block overflow-hidden rounded-[26px] bg-white shadow-[0_16px_36px_rgba(30,70,100,.3)] ring-4 ring-white/60 transition hover:-translate-y-1 hover:shadow-[0_22px_44px_rgba(30,70,100,.38)]"
+                className="game-preview group relative block overflow-hidden rounded-[26px] bg-white shadow-[0_16px_36px_rgba(30,70,100,.3)] ring-4 ring-white/60 transition hover:-translate-y-1 hover:shadow-[0_22px_44px_rgba(30,70,100,.38)]"
               >
                 <Preview />
                 <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-gradient-to-t from-black/65 to-transparent p-3 pt-12">
