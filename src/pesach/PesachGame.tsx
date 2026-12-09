@@ -65,6 +65,10 @@ export default function PesachGame() {
   const [isMuted, setIsMuted] = useState(false)
 
   const stageRef = useRef<HTMLDivElement>(null)
+  const lightRef = useRef<HTMLDivElement>(null)
+  const lightRect = useRef<{ left: number; top: number; ratio: number } | null>(null)
+  const lightTarget = useRef<{ x: number; y: number } | null>(null)
+  const lightFrame = useRef<number | null>(null)
   const alive = useRef(true)
   const timers = useRef<number[]>([])
   const snackTimer = useRef<number | null>(null)
@@ -72,25 +76,29 @@ export default function PesachGame() {
 
   const room = ROOMS[roomIndex]
 
-  // Fit the fixed 1200x760 stage to whatever screen we are on.
+  // Fit the fixed 1200x760 stage to whatever screen we are on. The stage rect
+  // used to map pointer coordinates is measured lazily and cached, because
+  // measuring it on every pointermove forces a full layout of the room.
   useEffect(() => {
-    const fit = () => setScale(fitScale())
+    const fit = () => {
+      lightRect.current = null
+      setScale(fitScale())
+    }
+    const invalidate = () => {
+      lightRect.current = null
+    }
     fit()
     window.addEventListener('resize', fit)
     window.addEventListener('orientationchange', fit)
+    const viewport = window.visualViewport
+    viewport?.addEventListener('resize', invalidate)
+    viewport?.addEventListener('scroll', invalidate)
     return () => {
       window.removeEventListener('resize', fit)
       window.removeEventListener('orientationchange', fit)
+      viewport?.removeEventListener('resize', invalidate)
+      viewport?.removeEventListener('scroll', invalidate)
     }
-  }, [])
-
-  // The candle starts over the couch and coffee table, so the first frame is a
-  // furnished room rather than a patch of empty wall.
-  useEffect(() => {
-    const el = stageRef.current
-    if (!el) return
-    el.style.setProperty('--lx', `${START_LIGHT.x}px`)
-    el.style.setProperty('--ly', `${START_LIGHT.y}px`)
   }, [])
 
   // The morning fire has its own little tune once the game empties into daylight.
@@ -107,32 +115,50 @@ export default function PesachGame() {
       for (const t of timers.current) window.clearTimeout(t)
       if (snackTimer.current) window.clearTimeout(snackTimer.current)
       if (dustTimer.current) window.clearTimeout(dustTimer.current)
+      if (lightFrame.current !== null) window.cancelAnimationFrame(lightFrame.current)
       stopChametz()
     }
   }, [])
 
   // ------------------------------------------------------------ light
 
-  function toStage(clientX: number, clientY: number) {
-    const rect = stageRef.current?.getBoundingClientRect()
-    if (!rect) return null
-    const s = rect.width / STAGE.w
-    return { x: (clientX - rect.left) / s, y: (clientY - rect.top) / s }
-  }
-
-  function moveLight(clientX: number, clientY: number) {
-    const p = toStage(clientX, clientY)
-    const el = stageRef.current
-    if (!p || !el) return
-    el.style.setProperty('--lx', `${p.x}px`)
-    el.style.setProperty('--ly', `${p.y}px`)
-  }
-
-  function focusLight(x: number, y: number) {
-    const el = stageRef.current
+  function paintLight(x: number, y: number) {
+    const el = lightRef.current
     if (!el) return
     el.style.setProperty('--lx', `${x}px`)
     el.style.setProperty('--ly', `${y}px`)
+  }
+
+  function stageRect() {
+    const cached = lightRect.current
+    if (cached) return cached
+    const rect = stageRef.current?.getBoundingClientRect()
+    if (!rect) return null
+    const next = { left: rect.left, top: rect.top, ratio: rect.width / STAGE.w }
+    lightRect.current = next
+    return next
+  }
+
+  // Coalesce pointer moves into one paint per frame. Touch screens can report
+  // faster than they refresh, and each paint invalidates the spotlight layers.
+  // The rect is cached, so a move never forces a layout of the room (which is
+  // what made the light stutter on touch screens).
+  function moveLight(clientX: number, clientY: number) {
+    lightTarget.current = { x: clientX, y: clientY }
+    if (lightFrame.current !== null) return
+    lightFrame.current = window.requestAnimationFrame(() => {
+      lightFrame.current = null
+      const point = lightTarget.current
+      lightTarget.current = null
+      if (!point) return
+      const rect = stageRect()
+      if (!rect || !rect.ratio) return
+      paintLight((point.x - rect.left) / rect.ratio, (point.y - rect.top) / rect.ratio)
+    })
+  }
+
+  function focusLight(x: number, y: number) {
+    paintLight(x, y)
   }
 
   // ------------------------------------------------------------ room flow
@@ -250,8 +276,6 @@ export default function PesachGame() {
           width: STAGE.w,
           height: STAGE.h,
           transform: `translate(-50%, -50%) scale(${scale})`,
-          ['--lx' as string]: `${START_LIGHT.x}px`,
-          ['--ly' as string]: `${START_LIGHT.y}px`,
         }}
         onPointerMove={(e) => moveLight(e.clientX, e.clientY)}
         onPointerDown={(e) => moveLight(e.clientX, e.clientY)}
@@ -299,11 +323,19 @@ export default function PesachGame() {
         )}
 
         {phase === 'search' && (
-          <>
-            <div className="ps-dark absolute inset-0 z-30" aria-hidden />
-            <div className="ps-glow absolute inset-0 z-30" aria-hidden />
+          <div
+            ref={lightRef}
+            className="ps-light pointer-events-none absolute inset-0 z-30"
+            aria-hidden
+            style={{
+              ['--lx' as string]: `${START_LIGHT.x}px`,
+              ['--ly' as string]: `${START_LIGHT.y}px`,
+            }}
+          >
+            <div className="ps-dark absolute inset-0" />
+            <div className="ps-glow absolute" />
             <CandleCursor sweeping={!!sweep} />
-          </>
+          </div>
         )}
 
         {/* effects sit above the darkness so the sweep reads clearly */}

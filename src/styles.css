@@ -830,37 +830,52 @@ body {
 
 /* ------------------------------------------------------------ Pesach */
 
+/* The game is one dragging surface: a touch that starts anywhere on the stage
+   is a candle move, never a page scroll or pinch. */
+.ps-stage {
+  touch-action: none;
+}
+
 /* The room at night: everything is near-black except a hole of candlelight
-   around the pointer. Both layers read --lx / --ly, set on the stage as raw
-   pixels, so moving the light never goes through React. */
+   around the pointer. The hole is a single background gradient rather than a
+   mask (a mask makes the browser paint the whole layer twice), and the light
+   variables live on the small .ps-light wrapper, not on the room itself, so a
+   move cannot invalidate the hundreds of nodes in the room art. */
 .ps-dark {
   --hole: 252px;
-  background: rgba(3, 4, 9, 0.962);
-  -webkit-mask-image: radial-gradient(
+  --shade-mid: rgba(3, 4, 9, 0.308);
+  --shade-far: rgba(3, 4, 9, 0.827);
+  --shade-full: rgba(3, 4, 9, 0.962);
+  background: radial-gradient(
     circle var(--hole) at var(--lx, 50%) var(--ly, 50%),
-    transparent 0 54%,
-    rgba(0, 0, 0, 0.32) 69%,
-    rgba(0, 0, 0, 0.86) 84%,
-    #000 100%
-  );
-  mask-image: radial-gradient(
-    circle var(--hole) at var(--lx, 50%) var(--ly, 50%),
-    transparent 0 54%,
-    rgba(0, 0, 0, 0.32) 69%,
-    rgba(0, 0, 0, 0.86) 84%,
-    #000 100%
+    rgba(3, 4, 9, 0) 0 54%,
+    var(--shade-mid) 69%,
+    var(--shade-far) 84%,
+    var(--shade-full) 100%
   );
   pointer-events: none;
 }
 
+/* The glow is a fixed-size layer with a static gradient, moved with a
+   transform. Animating the gradient position instead would repaint the full
+   stage on every pointer move. */
 .ps-glow {
+  --glow-size: 520px;
+  left: 0;
+  top: 0;
+  width: var(--glow-size);
+  height: var(--glow-size);
+  margin-left: calc(var(--glow-size) / -2);
+  margin-top: calc(var(--glow-size) / -2);
   background: radial-gradient(
-    circle 238px at var(--lx, 50%) var(--ly, 50%),
+    circle 238px at 50% 50%,
     rgba(255, 213, 140, 0.34),
     rgba(255, 166, 70, 0.15) 48%,
     rgba(255, 150, 60, 0.05) 70%,
     transparent 84%
   );
+  transform: translate3d(var(--lx, 0px), var(--ly, 0px), 0);
+  will-change: transform;
   pointer-events: none;
 }
 
@@ -868,12 +883,15 @@ body {
    does in play, or the card simply reads as a black rectangle. */
 .ps-preview .ps-dark {
   --hole: 540px;
-  background: rgba(3, 4, 9, 0.84);
+  --shade-mid: rgba(3, 4, 9, 0.269);
+  --shade-far: rgba(3, 4, 9, 0.722);
+  --shade-full: rgba(3, 4, 9, 0.84);
 }
 
 .ps-preview .ps-glow {
+  --glow-size: 1000px;
   background: radial-gradient(
-    circle 430px at var(--lx, 50%) var(--ly, 50%),
+    circle 430px at 50% 50%,
     rgba(255, 209, 130, 0.26),
     rgba(255, 166, 70, 0.1) 46%,
     rgba(255, 150, 60, 0.03) 68%,
@@ -893,14 +911,17 @@ body {
   filter: brightness(1.12) drop-shadow(0 0 9px rgba(255, 202, 122, 0.4));
 }
 
-/* the candle and feather that replace the pointer */
+/* the candle and feather that replace the pointer; transform keeps the move
+   on the compositor instead of laying out the cursor on every frame */
 .ps-cursor {
   position: absolute;
-  left: var(--lx, 50%);
-  top: var(--ly, 50%);
+  left: 0;
+  top: 0;
   width: 0;
   height: 0;
   z-index: 42;
+  transform: translate3d(var(--lx, 0px), var(--ly, 0px), 0);
+  will-change: transform;
   pointer-events: none;
 }
 
@@ -1018,8 +1039,6 @@ body {
     inset 0 1px 0 rgba(255, 239, 204, 0.22),
     0 10px 22px rgba(0, 0, 0, 0.5);
   border: 1px solid rgba(20, 12, 6, 0.8);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
 }
 
 .ps-crumb {

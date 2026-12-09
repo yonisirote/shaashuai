@@ -52,7 +52,7 @@ export function PesachPreview({ className = '' }: { className?: string }) {
         </div>
 
         <div className="ps-dark absolute inset-0" aria-hidden />
-        <div className="ps-glow absolute inset-0" aria-hidden />
+        <div className="ps-glow absolute" aria-hidden />
         <CandleCursor sweeping={false} />
       </div>
     </div>
