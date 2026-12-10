@@ -868,22 +868,29 @@ body:has(.game-preview:focus-visible) .home-sun__rays {
 }
 
 /* The room at night: everything is near-black except a hole of candlelight
-   around the pointer. The hole is a single background gradient rather than a
-   mask (a mask makes the browser paint the whole layer twice), and the light
-   variables live on the small .ps-light wrapper, not on the room itself, so a
-   move cannot invalidate the hundreds of nodes in the room art. */
+   around the pointer. The spotlight is one pre-rendered layer twice the stage
+   size, with a static gradient hole at its centre. Moving it is a single
+   transform, so Safari never repaints a full-stage radial gradient for every
+   pointer sample. */
 .ps-dark {
   --hole: 252px;
-  --shade-mid: rgba(3, 4, 9, 0.308);
-  --shade-far: rgba(3, 4, 9, 0.827);
-  --shade-full: rgba(3, 4, 9, 0.962);
+  --shade: rgba(3, 4, 9, 0.962);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2400px;
+  height: 1520px;
+  margin-left: -1200px;
+  margin-top: -760px;
   background: radial-gradient(
-    circle var(--hole) at var(--lx, 50%) var(--ly, 50%),
+    circle var(--hole) at 50% 50%,
     rgba(3, 4, 9, 0) 0 54%,
-    var(--shade-mid) 69%,
-    var(--shade-far) 84%,
-    var(--shade-full) 100%
+    rgba(3, 4, 9, 0.308) 69%,
+    rgba(3, 4, 9, 0.827) 84%,
+    var(--shade) 100%
   );
+  transform: translate3d(var(--lx, 0px), var(--ly, 0px), 0);
+  will-change: transform;
   pointer-events: none;
 }
 
@@ -914,9 +921,6 @@ body:has(.game-preview:focus-visible) .home-sun__rays {
    does in play, or the card simply reads as a black rectangle. */
 .ps-preview .ps-dark {
   --hole: 540px;
-  --shade-mid: rgba(3, 4, 9, 0.269);
-  --shade-far: rgba(3, 4, 9, 0.722);
-  --shade-full: rgba(3, 4, 9, 0.84);
 }
 
 .ps-preview .ps-glow {
@@ -943,15 +947,16 @@ body:has(.game-preview:focus-visible) .home-sun__rays {
 }
 
 /* the candle and feather that replace the pointer; transform keeps the move
-   on the compositor instead of laying out the cursor on every frame */
+   on the compositor instead of laying out the cursor on every frame. The
+   element has real 160x210 bounds so Safari promotes the whole drawing. */
 .ps-cursor {
   position: absolute;
   left: 0;
   top: 0;
-  width: 0;
-  height: 0;
+  width: 160px;
+  height: 210px;
   z-index: 42;
-  transform: translate3d(var(--lx, 0px), var(--ly, 0px), 0);
+  transform: translate3d(calc(var(--lx, 0px) - 80px), calc(var(--ly, 0px) - 20px), 0);
   will-change: transform;
   pointer-events: none;
 }

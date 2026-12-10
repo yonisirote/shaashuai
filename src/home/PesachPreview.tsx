@@ -51,7 +51,11 @@ export function PesachPreview({ className = '' }: { className?: string }) {
           <FoodArt id="bread" size={size} />
         </div>
 
-        <div className="ps-dark absolute inset-0" aria-hidden />
+        <div
+          className="ps-dark"
+          aria-hidden
+          style={{ transform: `translate3d(${PREVIEW_LIGHT.x}px, ${PREVIEW_LIGHT.y}px, 0)` }}
+        />
         <div className="ps-glow absolute" aria-hidden />
         <CandleCursor sweeping={false} />
       </div>

@@ -6,14 +6,16 @@
  * the same warm illustrated register as the rooms.
  */
 
-export function CandleCursor({ sweeping }: { sweeping: boolean }) {
+import type { Ref } from 'react'
+
+export function CandleCursor({ sweeping, cursorRef }: { sweeping: boolean; cursorRef?: Ref<HTMLDivElement> }) {
   return (
-    <div className={`ps-cursor ${sweeping ? 'ps-cursor--sweep' : ''}`} aria-hidden>
+    <div ref={cursorRef} className={`ps-cursor ${sweeping ? 'ps-cursor--sweep' : ''}`} aria-hidden>
       <svg
         viewBox="-80 -20 160 210"
         width={160}
         height={210}
-        style={{ position: 'absolute', left: -80, top: -20, overflow: 'visible' }}
+        style={{ display: 'block', overflow: 'visible' }}
       >
         <defs>
           <linearGradient id="ps-wax" x1="0" y1="0" x2="1" y2="0">

@@ -66,6 +66,8 @@ export default function PesachGame() {
 
   const stageRef = useRef<HTMLDivElement>(null)
   const lightRef = useRef<HTMLDivElement>(null)
+  const glowRef = useRef<HTMLDivElement>(null)
+  const cursorRef = useRef<HTMLDivElement>(null)
   const lightRect = useRef<{ left: number; top: number; ratio: number } | null>(null)
   const lightTarget = useRef<{ x: number; y: number } | null>(null)
   const lightFrame = useRef<number | null>(null)
@@ -123,10 +125,14 @@ export default function PesachGame() {
   // ------------------------------------------------------------ light
 
   function paintLight(x: number, y: number) {
-    const el = lightRef.current
-    if (!el) return
-    el.style.setProperty('--lx', `${x}px`)
-    el.style.setProperty('--ly', `${y}px`)
+    // The spotlight is one pre-rendered layer; moving it is a single transform,
+    // so Safari never repaints a full-stage radial gradient for every sample.
+    const dark = lightRef.current
+    if (dark) dark.style.transform = `translate3d(${x}px, ${y}px, 0)`
+    const glow = glowRef.current
+    if (glow) glow.style.transform = `translate3d(${x}px, ${y}px, 0)`
+    const cursor = cursorRef.current
+    if (cursor) cursor.style.transform = `translate3d(${x - 80}px, ${y - 20}px, 0)`
   }
 
   function stageRect() {
@@ -324,7 +330,6 @@ export default function PesachGame() {
 
         {phase === 'search' && (
           <div
-            ref={lightRef}
             className="ps-light pointer-events-none absolute inset-0 z-30"
             aria-hidden
             style={{
@@ -332,9 +337,17 @@ export default function PesachGame() {
               ['--ly' as string]: `${START_LIGHT.y}px`,
             }}
           >
-            <div className="ps-dark absolute inset-0" />
-            <div className="ps-glow absolute" />
-            <CandleCursor sweeping={!!sweep} />
+            <div
+              ref={lightRef}
+              className="ps-dark"
+              style={{ transform: `translate3d(${START_LIGHT.x}px, ${START_LIGHT.y}px, 0)` }}
+            />
+            <div
+              ref={glowRef}
+              className="ps-glow absolute"
+              style={{ transform: `translate3d(${START_LIGHT.x}px, ${START_LIGHT.y}px, 0)` }}
+            />
+            <CandleCursor sweeping={!!sweep} cursorRef={cursorRef} />
           </div>
         )}
 
