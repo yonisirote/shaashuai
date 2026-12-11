@@ -4,6 +4,7 @@ import App from './App'
 import Home from './Home'
 import HanukkahGame from './hanukkah/HanukkahGame'
 import PesachGame from './pesach/PesachGame'
+import ShabbatGame from './shabbat/ShabbatGame'
 import { warmAudio } from './lib/sound'
 import './styles.css'
 
@@ -21,6 +22,7 @@ function Root() {
   if (hash === '#/sukkah') return <App />
   if (hash === '#/hanukkah') return <HanukkahGame />
   if (hash === '#/pesach') return <PesachGame />
+  if (hash === '#/shabbat') return <ShabbatGame />
   return <Home />
 }
 

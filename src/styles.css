@@ -59,7 +59,7 @@ body {
   }
 }
 
-/* The gallery holds three complete scenes at once. Every flicker, snowflake
+/* The gallery holds four complete scenes at once. Every flicker, snowflake
    and glowing slot running together costs more than the rest of the page, so
    the art rests until a card is hovered or focused. */
 .game-preview * {
@@ -1529,5 +1529,145 @@ body:has(.game-preview:focus-visible) .home-sun__rays {
 
   .ps-aim {
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------------------------ Shabbat */
+
+.shabbat-stage {
+  isolation: isolate;
+  touch-action: none;
+  background: #efaa72;
+}
+
+.shabbat-stage > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sh-touch-control {
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  border-radius: 999px;
+  color: #4c3240;
+  background: rgba(255, 248, 224, 0.88);
+  box-shadow:
+    0 8px 22px rgba(60, 30, 45, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(5px);
+  transition: transform 120ms ease, background 120ms ease;
+  touch-action: manipulation;
+}
+
+.sh-touch-control--primary {
+  color: #583328;
+  background: rgba(255, 207, 114, 0.94);
+}
+
+.sh-touch-control svg {
+  width: 48%;
+  height: 48%;
+}
+
+.sh-touch-control:hover {
+  background: #fff8e7;
+}
+
+.sh-touch-control:active {
+  transform: scale(0.9);
+}
+
+.sh-touch-control:focus-visible {
+  outline: 4px solid #fff0a8;
+  outline-offset: 3px;
+}
+
+.sh-reward-pop {
+  width: 94px;
+  height: 94px;
+  margin-left: -47px;
+  filter: drop-shadow(0 5px 12px rgba(91, 48, 41, 0.25));
+  animation: sh-reward-pop 850ms ease-out both;
+}
+
+@keyframes sh-reward-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(45px) scale(0.45) rotate(-8deg);
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(0) scale(1.12) rotate(3deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-28px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-85px) scale(0.82);
+  }
+}
+
+.sh-boy__leg-left,
+.sh-boy__leg-right,
+.sh-boy__arm-left,
+.sh-boy__arm-right {
+  transform-box: fill-box;
+  transform-origin: 50% 12%;
+}
+
+.sh-boy--running .sh-boy__leg-left,
+.sh-boy--running .sh-boy__arm-right {
+  animation: sh-run-swing 360ms ease-in-out infinite alternate;
+}
+
+.sh-boy--running .sh-boy__leg-right,
+.sh-boy--running .sh-boy__arm-left {
+  animation: sh-run-swing 360ms ease-in-out infinite alternate-reverse;
+}
+
+.sh-boy--jumping .sh-boy__leg-left,
+.sh-boy--jumping .sh-boy__leg-right,
+.sh-boy--jumping .sh-boy__arm-left,
+.sh-boy--jumping .sh-boy__arm-right,
+.sh-boy--stumbling .sh-boy__leg-left,
+.sh-boy--stumbling .sh-boy__leg-right {
+  animation: none;
+}
+
+@keyframes sh-run-swing {
+  from {
+    transform: rotate(-19deg);
+  }
+  to {
+    transform: rotate(19deg);
+  }
+}
+
+.sh-finale {
+  animation: sh-finale-in 900ms ease-out both;
+}
+
+@keyframes sh-finale-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-boy__leg-left,
+  .sh-boy__leg-right,
+  .sh-boy__arm-left,
+  .sh-boy__arm-right,
+  .sh-reward-pop,
+  .sh-finale {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

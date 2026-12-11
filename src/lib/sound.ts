@@ -10,6 +10,23 @@ let chametzRecording: HTMLAudioElement | null = null
 let chametzDone: (() => void) | null = null
 let chametzFallback: number | null = null
 let muted = false
+const shabbatSources = new Set<AudioScheduledSourceNode>()
+
+export function isSoundMuted() {
+  return muted
+}
+
+/** Stop scheduled runner tones as well as sounds that have already started. */
+export function stopShabbatSounds() {
+  for (const source of shabbatSources) {
+    try {
+      source.stop()
+    } catch {
+      // A source that has already ended needs no further cleanup.
+    }
+  }
+  shabbatSources.clear()
+}
 
 /** Let the game know the cue is over, however it ended. */
 function settleChametz() {
@@ -39,7 +56,10 @@ export function stopChametz() {
 
 export function setMuted(next: boolean) {
   muted = next
-  if (muted) stopChametz()
+  if (muted) {
+    stopChametz()
+    stopShabbatSounds()
+  }
 }
 
 /** Creating the audio device can stall the very tap that makes the first
@@ -85,9 +105,16 @@ interface ToneOptions {
   type?: OscillatorType
   vol?: number
   slideTo?: number
+  channel?: 'shabbat'
 }
 
-function tone({ freq, at, dur, type = 'sine', vol = 0.15, slideTo }: ToneOptions) {
+function trackShabbatSource(source: AudioScheduledSourceNode, channel?: 'shabbat') {
+  if (channel !== 'shabbat') return
+  shabbatSources.add(source)
+  source.addEventListener('ended', () => shabbatSources.delete(source), { once: true })
+}
+
+function tone({ freq, at, dur, type = 'sine', vol = 0.15, slideTo, channel }: ToneOptions) {
   const c = audio()
   if (!c) return
   try {
@@ -105,6 +132,7 @@ function tone({ freq, at, dur, type = 'sine', vol = 0.15, slideTo }: ToneOptions
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
 
     osc.connect(gain).connect(c.destination)
+    trackShabbatSource(osc, channel)
     osc.start(t0)
     osc.stop(t0 + dur + 0.05)
   } catch {
@@ -119,10 +147,11 @@ interface NoiseOptions {
   /** Band-pass centre frequency: high reads as a scratch, low as a whoosh. */
   freq?: number
   q?: number
+  channel?: 'shabbat'
 }
 
 /** Filtered white noise — used for the match strike and the flame's crackle. */
-function noise({ at, dur, vol = 0.12, freq = 1200, q = 1 }: NoiseOptions) {
+function noise({ at, dur, vol = 0.12, freq = 1200, q = 1, channel }: NoiseOptions) {
   const c = audio()
   if (!c) return
   try {
@@ -142,6 +171,7 @@ function noise({ at, dur, vol = 0.12, freq = 1200, q = 1 }: NoiseOptions) {
     gain.gain.linearRampToValueAtTime(vol, t0 + 0.014)
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
     src.connect(filter).connect(gain).connect(c.destination)
+    trackShabbatSource(src, channel)
     src.start(t0)
     src.stop(t0 + dur + 0.05)
   } catch {
@@ -198,6 +228,30 @@ export const sfx = {
     ;[587.33, 659.25, 739.99, 880].forEach((freq, i) => {
       tone({ freq, at: i * 0.09, dur: 0.4, vol: 0.12, type: 'triangle' })
     })
+  },
+
+  // ------------------------------------------------------------ Shabbat
+
+  /** A light shoe lift rather than a scoring sound. */
+  shabbatJump() {
+    tone({ freq: 310, at: 0, dur: 0.12, type: 'triangle', vol: 0.055, slideTo: 470, channel: 'shabbat' })
+  },
+  /** A short warm sparkle; the arrival, not a points combo, is the reward. */
+  shabbatCollect() {
+    tone({ freq: 739.99, at: 0, dur: 0.24, vol: 0.1, channel: 'shabbat' })
+    tone({ freq: 987.77, at: 0.07, dur: 0.32, vol: 0.09, channel: 'shabbat' })
+  },
+  /** Soft shoe scuff: a stumble is physical feedback, never a red-X rejection. */
+  shabbatStumble() {
+    noise({ freq: 480, at: 0, dur: 0.18, vol: 0.05, q: 0.7, channel: 'shabbat' })
+    tone({ freq: 220, at: 0, dur: 0.18, type: 'triangle', vol: 0.06, slideTo: 175, channel: 'shabbat' })
+  },
+  /** The shul doors open onto a quiet, unresolved-into-warm major chord. */
+  shabbatArrive() {
+    ;[392, 493.88, 587.33, 783.99].forEach((freq, i) => {
+      tone({ freq, at: i * 0.13, dur: 1.4, type: 'triangle', vol: 0.1, channel: 'shabbat' })
+    })
+    tone({ freq: 196, at: 0.15, dur: 1.8, type: 'sine', vol: 0.05, channel: 'shabbat' })
   },
 
   // ------------------------------------------------------------ Pesach

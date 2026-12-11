@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { HanukkahPreview } from './home/HanukkahPreview'
 import { PesachPreview } from './home/PesachPreview'
 import { ScenePreview } from './home/ScenePreview'
+import { ShabbatPreview } from './home/ShabbatPreview'
 
 type Game = {
   href: string
@@ -15,6 +16,7 @@ const GAMES: Game[] = [
   { href: '#/sukkah', title: 'Build a Sukkah', preview: ScenePreview, accent: 'bg-emerald-500' },
   { href: '#/hanukkah', title: 'Light the Menorah', preview: HanukkahPreview, accent: 'bg-amber-500' },
   { href: '#/pesach', title: 'Find the Chametz', preview: PesachPreview, accent: 'bg-teal-600' },
+  { href: '#/shabbat', title: 'Run to Shul', preview: ShabbatPreview, accent: 'bg-orange-500' },
 ]
 
 /** A sunny hillside with clouds and grass. The games sit in a gallery of small cards. */
@@ -36,7 +38,7 @@ export default function Home() {
             </h1>
           </header>
 
-          <section className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <section className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4">
             {GAMES.map(({ href, title, preview: Preview, accent }) => (
               <a
                 key={href}

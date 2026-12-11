@@ -31,6 +31,15 @@ is hidden in each room, among empty spots and kosher-for-Pesach food that is
 only a snack. The hiding places are shuffled on every play. After the tenth
 piece comes morning: the collected chametz is burned outside.
 
+**Run to Shul** — a Dino-like side-scrolling storybook street at sunset. The
+boy runs automatically past scrolling homes; tap, swipe up or press Space to
+jump over phones, wallets, laptops and parked cars. Low Shabbat rewards can be
+collected on the run, while high ones need a jump: a siddur, Shabbat candles,
+challah and a kiddush cup. Low and raised obstacles need different jump
+timing. A collision is only a brief stumble: there are no lives and no
+game-over. The short journey ends at shul, where the rewards gathered along
+the way appear in the warm arrival scene.
+
 ## Run it
 
 ```bash
@@ -42,7 +51,7 @@ npm run dev        # http://localhost:5173
 
 ## How it is put together
 
-All three games share one skeleton: a fixed 1200×760 stage scaled as a whole
+All four games share one skeleton: a fixed 1200×760 stage scaled as a whole
 to the viewport (layout and hit-testing math live in one coordinate space), a
 wordless feedback vocabulary, synthesised WebAudio effects, and one recorded
 cue for finding chametz.
@@ -83,7 +92,18 @@ cue for finding chametz.
 | `src/pesach/Finale.tsx` | Morning: the ten collected pieces on the biur chametz fire. |
 | `src/home/PesachPreview.tsx` | The living-room-at-night preview on the home card. |
 
-`src/lib/sound.ts` serves all three games; the Pesach additions are the cover
+### Run to Shul
+
+| File | What it does |
+| --- | --- |
+| `src/shabbat/model.ts` | Shared side-scroller types, geometry and jump arc. |
+| `src/shabbat/engine.ts` | Seeded fair course, elevation-specific jump timing, collisions, reward collection and the finite route. |
+| `src/shabbat/ShabbatArt.tsx` | The side-profile boy and hand-drawn SVG muktzeh obstacles and Shabbat rewards. |
+| `src/shabbat/ShabbatScene.tsx` | Sunset homes, parallax side-scrolling street and the arrival-at-shul finale. |
+| `src/shabbat/ShabbatGame.tsx` | Animation loop, keyboard/swipe/touch controls, HUD, sound and restart. |
+| `src/home/ShabbatPreview.tsx` | The sunset-street home card. |
+
+`src/lib/sound.ts` serves all four games; the Pesach additions are the cover
 knock, the empty-spot tap, the feather sweep and the fire whoosh. Finding a
 piece also plays the supplied recording in `src/assets/chametz.m4a`, and the
 room waits for it before the blackout; muted or failed playback moves on at
@@ -106,14 +126,16 @@ once, so the game never stalls.
   light — the openings glow, and what glows is where it belongs. In the
   finale the lesson closes its own loop: the neighbours stand exactly where
   the child put the light. The chametz game teaches by the candle: the dark
-  is the search, and the morning fire is the ending.
+  is the search, and the morning fire is the ending. The runner leaves cool,
+  inert weekday objects behind and runs toward the warm shul lights.
 - **The ritual is the reward.** No stars, no stickers. Night eight ends with
   the room going dark, the street outside, and the melody. The tenth piece
-  of chametz ends with the quiet morning and the fire.
+  of chametz ends with the quiet morning and the fire. The runner ends with
+  arrival at shul, whatever was or was not gathered along the way.
 
 ## Known gaps in these prototypes
 
-- All three games' art is hand-drawn placeholder SVG, good enough to test
+- All four games' art is hand-drawn placeholder SVG, good enough to test
   with kids but not final commissioned illustration.
 - With no words there is nothing that explains *why* something is wrong. If
   that teaching turns out to be needed, the right place for it is
@@ -124,6 +146,9 @@ once, so the game never stalls.
   everywhere before this ships. The chametz game is click/tap throughout,
   but its small covers and the moving candle still ask for some pointer
   precision.
+- The runner keeps the shared landscape stage on portrait phones, so its
+  playfield is letterboxed; the controls retain their real-world touch size,
+  but a portrait camera would be worth exploring before release.
 - The chametz game deals a fresh shuffle on every play but does not save a
   half-finished run; closing the tab starts the ten rooms again.
 - The menorah game's session is always all eight nights in a row — the
@@ -134,7 +159,7 @@ once, so the game never stalls.
 
 ## Halachic review still needed
 
-Every content decision in all three games should be checked by a rav before
+Every content decision in all four games should be checked by a rav before
 this goes anywhere public. For the sukkah game, in particular:
 
 - minimum wall count and how the slot count implies it
@@ -168,3 +193,13 @@ And for the chametz game:
 - the morning is a bonfire of the ten collected pieces. Check that burning
   them together, without a bittul step, is an acceptable simplification for
   children
+
+And for the Shabbat runner:
+
+- the deliberately small, clear muktzeh set (phone, wallet, laptop and parked
+  car) and whether jumping over a muktzeh object could read as touching it
+- collecting and carrying a siddur, candles, challah and a kiddush cup is a
+  game convention, not guidance about carrying to shul on Shabbat; confirm
+  that the pre-sunset journey and symbolic arrival display make that clear
+- the arrival is always successful and missing rewards do not punish the
+  child or prevent him from reaching shul
