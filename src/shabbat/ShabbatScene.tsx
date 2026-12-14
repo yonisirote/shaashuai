@@ -95,6 +95,8 @@ export const ShabbatScene = memo(
     const objectRefs = useRef(new Map<number, SVGGElement>())
     const objectVisibility = useRef(new Map<number, boolean>())
     const lastState = useRef<RunnerState | null>(null)
+    const lastJump = useRef<number | null>(null)
+    const lastShulProgress = useRef<number | null>(null)
 
     const applyState = useCallback(
       (next: RunnerState) => {
@@ -119,11 +121,15 @@ export const ShabbatScene = memo(
           dashesRef.current.setAttribute('transform', `translate(${-wrap(distance * PX_PER_UNIT, 148)} 0)`)
         }
         if (shulRef.current) {
+          // The horizon shul stops growing at 1500 units; skip identical writes.
           const progress = Math.min(1, Math.max(0, distance / 1500))
-          shulRef.current.setAttribute(
-            'transform',
-            `translate(${872 - progress * 96} 486) scale(${0.34 + progress * 0.09})`,
-          )
+          if (lastShulProgress.current !== progress) {
+            lastShulProgress.current = progress
+            shulRef.current.setAttribute(
+              'transform',
+              `translate(${872 - progress * 96} 486) scale(${0.34 + progress * 0.09})`,
+            )
+          }
         }
 
         for (const object of next.objects) {
@@ -144,15 +150,20 @@ export const ShabbatScene = memo(
         }
 
         const jump = next.finished ? 0 : jumpHeight(next)
-        const feetY = GROUND - jump * JUMP_PX
-        boyRef.current?.setAttribute(
-          'transform',
-          `translate(${RUNNER_X} ${feetY}) scale(${BOY_SCALE})`,
-        )
-        if (boyShadowRef.current) {
-          boyShadowRef.current.setAttribute('rx', String(66 - jump * 12))
-          boyShadowRef.current.setAttribute('ry', String(7 - jump * 2))
-          boyShadowRef.current.setAttribute('opacity', String(0.86 - jump * 0.52))
+        // Grounded frames all share jump 0; the boy and his shadow only move
+        // while airborne, so skip the four identical attribute writes.
+        if (lastJump.current !== jump) {
+          lastJump.current = jump
+          const feetY = GROUND - jump * JUMP_PX
+          boyRef.current?.setAttribute(
+            'transform',
+            `translate(${RUNNER_X} ${feetY}) scale(${BOY_SCALE})`,
+          )
+          if (boyShadowRef.current) {
+            boyShadowRef.current.setAttribute('rx', String(66 - jump * 12))
+            boyShadowRef.current.setAttribute('ry', String(7 - jump * 2))
+            boyShadowRef.current.setAttribute('opacity', String(0.86 - jump * 0.52))
+          }
         }
       },
       [preview],
@@ -167,6 +178,8 @@ export const ShabbatScene = memo(
       // React may have just rewritten style/transform from its committed state;
       // forget what we wrote so the latest imperative state wins the repaint.
       objectVisibility.current.clear()
+      lastJump.current = null
+      lastShulProgress.current = null
       if (lastState.current) applyState(lastState.current)
     })
 
