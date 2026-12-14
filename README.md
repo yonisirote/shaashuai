@@ -99,8 +99,8 @@ cue for finding chametz.
 | `src/shabbat/model.ts` | Shared side-scroller types, geometry and jump arc. |
 | `src/shabbat/engine.ts` | Seeded fair course, elevation-specific jump timing, collisions, reward collection and the finite route. |
 | `src/shabbat/ShabbatArt.tsx` | The side-profile boy and hand-drawn SVG muktzeh obstacles and Shabbat rewards. |
-| `src/shabbat/ShabbatScene.tsx` | Sunset homes, parallax side-scrolling street and the arrival-at-shul finale. |
-| `src/shabbat/ShabbatGame.tsx` | Animation loop, keyboard/swipe/touch controls, HUD, sound and restart. |
+| `src/shabbat/ShabbatScene.tsx` | Sunset homes, parallax side-scrolling street and the arrival-at-shul finale; scrolling layers move imperatively so React does not re-render each frame. |
+| `src/shabbat/ShabbatGame.tsx` | Animation loop, keyboard/swipe/touch controls, sound and restart, with an automatic low-power mode for older touch devices. |
 | `src/home/ShabbatPreview.tsx` | The sunset-street home card. |
 
 `src/lib/sound.ts` serves all four games; the Pesach additions are the cover

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isSoundMuted, setMuted, sfx, stopShabbatSounds } from '../lib/sound'
 import { RewardArt } from './ShabbatArt'
-import { ShabbatScene } from './ShabbatScene'
+import { ShabbatScene, type ShabbatSceneHandle } from './ShabbatScene'
 import { advanceRunner, createRunnerState, startJump } from './engine'
 import {
   RUNNER_X,
@@ -25,6 +25,24 @@ function getStageLayout() {
   return { scale, controlSpace }
 }
 
+/**
+ * Older iPads and low-core touch devices paint large SVGs slowly. Start them
+ * in the quieter mode instead of waiting for a visibly slow first second.
+ */
+function getInitialLite() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true
+  const coarse = window.matchMedia('(pointer: coarse)').matches
+  return coarse && (navigator.hardwareConcurrency ?? 8) <= 4
+}
+
+function poseOf(state: RunnerState) {
+  if (state.finished) return 'celebrating'
+  if (state.jumpTime >= 0) return 'jumping'
+  if (state.stumbleTime > 0) return 'stumbling'
+  return 'running'
+}
+
 interface PointerStart {
   id: number
   x: number
@@ -39,17 +57,31 @@ interface RewardPop {
 export default function ShabbatGame() {
   const [{ scale, controlSpace }, setStageLayout] = useState(getStageLayout)
   const [runId, setRunId] = useState(0)
-  const [state, setState] = useState<RunnerState>(() => createRunnerState())
+  // React only redraws on pose changes, collections and the finish. The scene
+  // itself is moved imperatively on every animation frame below.
+  const [sceneState, setSceneState] = useState<RunnerState>(() => createRunnerState())
+  const [ui, setUi] = useState<{ finished: boolean; collected: RewardKind[] }>({
+    finished: false,
+    collected: [],
+  })
+  const [lite, setLite] = useState(getInitialLite)
   const [isMuted, setIsMuted] = useState(isSoundMuted)
   const [rewardPop, setRewardPop] = useState<RewardPop | null>(null)
-  const stateRef = useRef(state)
+  const stateRef = useRef(sceneState)
+  const sceneRef = useRef<ShabbatSceneHandle | null>(null)
+  const liteRef = useRef(lite)
   const pointerStart = useRef<PointerStart | null>(null)
   const rewardTimer = useRef<number | null>(null)
 
-  const commit = useCallback((next: RunnerState) => {
+  const commitScene = useCallback((next: RunnerState) => {
     stateRef.current = next
-    setState(next)
+    sceneRef.current?.update(next)
+    setSceneState(next)
   }, [])
+
+  useEffect(() => {
+    liteRef.current = lite
+  }, [lite])
 
   useEffect(() => {
     const fit = () => setStageLayout(getStageLayout())
@@ -80,6 +112,11 @@ export default function ShabbatGame() {
   useEffect(() => {
     let frame = 0
     let previous = performance.now()
+    let lastVisual = 0
+    let pose = poseOf(stateRef.current)
+    let sampleSeconds = 0
+    let sampleFrames = 0
+    let sampled = false
 
     const tick = (now: number) => {
       // The engine caps long stalls at 100ms; preserve real timing at lower fps.
@@ -87,15 +124,56 @@ export default function ShabbatGame() {
       previous = now
       if (stateRef.current.finished) return
 
+      // Measure the first second of real playback. Older iPads that cannot hold
+      // a smooth frame rate get the lighter decorative mode and a 30fps scene
+      // step, which keeps input and course timing exact.
+      if (!sampled && !liteRef.current && dt > 0.004 && dt < 0.25) {
+        sampleFrames += 1
+        sampleSeconds += dt
+        if (sampleSeconds >= 1.2) {
+          sampled = true
+          if (sampleFrames / sampleSeconds < 50) {
+            liteRef.current = true
+            setLite(true)
+          }
+        }
+      }
+
       const result = advanceRunner(stateRef.current, dt)
-      commit(result.state)
-      playEvents(result.events)
-      if (!result.state.finished) frame = window.requestAnimationFrame(tick)
+      const next = result.state
+      const events = result.events
+      stateRef.current = next
+
+      const nextPose = poseOf(next)
+      const poseChanged = nextPose !== pose
+      pose = nextPose
+      const important = poseChanged || events.length > 0 || next.finished
+
+      // In lite mode the painting load is halved; the simulation itself still
+      // advances on every display frame. The 2ms slack keeps 60Hz displays on
+      // a steady every-other-frame step instead of dropping to 20fps.
+      if (important || now - lastVisual >= (liteRef.current ? 1000 / 30 - 2 : 0)) {
+        sceneRef.current?.update(next)
+        lastVisual = now
+      }
+
+      if (important) {
+        setSceneState(next)
+        setUi((current) => {
+          if (current.finished === next.finished && current.collected === next.collected) {
+            return current
+          }
+          return { finished: next.finished, collected: next.collected }
+        })
+        playEvents(events)
+      }
+
+      if (!next.finished) frame = window.requestAnimationFrame(tick)
     }
 
     frame = window.requestAnimationFrame(tick)
     return () => window.cancelAnimationFrame(frame)
-  }, [commit, playEvents, runId])
+  }, [playEvents, runId])
 
   useEffect(
     () => () => {
@@ -108,9 +186,9 @@ export default function ShabbatGame() {
   const jump = useCallback(() => {
     const current = stateRef.current
     if (current.finished || current.jumpTime >= 0) return
-    commit(startJump(current))
+    commitScene(startJump(current))
     sfx.shabbatJump()
-  }, [commit])
+  }, [commitScene])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -132,7 +210,10 @@ export default function ShabbatGame() {
     stopShabbatSounds()
     if (rewardTimer.current !== null) window.clearTimeout(rewardTimer.current)
     setRewardPop(null)
-    commit(createRunnerState(Date.now()))
+    const next = createRunnerState(Date.now())
+    stateRef.current = next
+    setSceneState(next)
+    setUi({ finished: false, collected: [] })
     setRunId((id) => id + 1)
   }
 
@@ -159,7 +240,7 @@ export default function ShabbatGame() {
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#17162b]">
       <div
-        className="shabbat-stage absolute left-1/2 overflow-hidden rounded-[28px] border border-white/10 shadow-[0_30px_80px_rgba(0,0,0,.55)]"
+        className={`shabbat-stage absolute left-1/2 overflow-hidden rounded-[28px] border border-white/10 shadow-[0_22px_52px_rgba(0,0,0,.5)] ${lite ? 'shabbat-stage--lite' : ''}`}
         style={{
           width: SHABBAT_STAGE.w,
           height: SHABBAT_STAGE.h,
@@ -172,7 +253,7 @@ export default function ShabbatGame() {
           if (pointerStart.current?.id === event.pointerId) pointerStart.current = null
         }}
       >
-        <ShabbatScene state={state} />
+        <ShabbatScene key={runId} ref={sceneRef} state={sceneState} lite={lite} />
 
         <div className="absolute z-30" style={{ left: 12 / scale, top: 12 / scale }}>
           <button
@@ -206,7 +287,7 @@ export default function ShabbatGame() {
           <button
             type="button"
             onClick={restart}
-            className={`sukkah-control ${state.finished ? 'win-pulse' : ''}`}
+            className={`sukkah-control ${ui.finished ? 'win-pulse' : ''}`}
             style={{ width: 44 / scale, height: 44 / scale }}
             aria-label="Run to shul again"
           >
@@ -214,7 +295,7 @@ export default function ShabbatGame() {
           </button>
         </div>
 
-        {rewardPop && !state.finished && (
+        {rewardPop && !ui.finished && (
           <div
             key={rewardPop.id}
             className="sh-reward-pop pointer-events-none absolute z-20"
@@ -228,13 +309,13 @@ export default function ShabbatGame() {
         )}
 
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {state.finished
-            ? `The boy has reached shul. Collected: ${state.collected.length ? state.collected.join(', ') : 'no rewards this time'}.`
-            : `Running to shul. Collected: ${state.collected.length ? state.collected.join(', ') : 'none yet'}. Press Space, W, or Up Arrow to jump. On touch screens, tap or swipe up.`}
+          {ui.finished
+            ? `The boy has reached shul. Collected: ${ui.collected.length ? ui.collected.join(', ') : 'no rewards this time'}.`
+            : `Running to shul. Collected: ${ui.collected.length ? ui.collected.join(', ') : 'none yet'}. Press Space, W, or Up Arrow to jump. On touch screens, tap or swipe up.`}
         </div>
       </div>
 
-      {!state.finished && (
+      {!ui.finished && (
         <div
           className="fixed left-1/2 z-40 flex -translate-x-1/2"
           style={{ bottom: 'max(16px, env(safe-area-inset-bottom))', gap: 14 }}

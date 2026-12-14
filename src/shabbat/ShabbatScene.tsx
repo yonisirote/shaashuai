@@ -6,10 +6,19 @@
  * a pavement at the boy's feet, and the shul waiting ahead. Track objects are
  * projected with a single linear rule, so one feature sits on each beat and
  * nothing doubles up. Everything is layered SVG so the scene stays crisp at
- * any card size and renders without a game loop.
+ * any card size. The game moves the scrolling layers imperatively through a
+ * ref, so a 60fps run does not re-render this React tree on every frame.
  */
 
-import { memo } from 'react'
+import {
+  forwardRef,
+  memo,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  type RefObject,
+} from 'react'
 import {
   PLAYER_GROUND_Y,
   RUNNER_X,
@@ -43,8 +52,10 @@ const ANIM_CSS = `
   transform-box: fill-box;
   transform-origin: center;
 }
-.shb-scene .shb-cloud { animation: shb-cloud 24s ease-in-out infinite alternate; }
-.shb-scene .shb-sun { animation: shb-sun 7s ease-in-out infinite; }
+@media (hover: hover) and (pointer: fine) {
+  .shb-scene .shb-cloud { animation: shb-cloud 24s ease-in-out infinite alternate; }
+  .shb-scene .shb-sun { animation: shb-sun 7s ease-in-out infinite; }
+}
 @keyframes shb-float { 0%,100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
 @keyframes shb-cloud { from { transform: translateX(-10px); } to { transform: translateX(16px); } }
 @keyframes shb-sun { 0%,100% { opacity: .8; } 50% { opacity: 1; } }
@@ -54,174 +65,268 @@ const ANIM_CSS = `
 /** A preview is a still: freeze the boy's limb animation from the global sheet. */
 const STATIC_CSS = `.shb-scene .sh-boy, .shb-scene .sh-boy * { animation: none !important; }`
 
-export function ShabbatScene({ state, preview = false }: { state: RunnerState; preview?: boolean }) {
-  const finished = state.finished
-  const animate = !preview && !finished
-  const visible = selectVisible(state)
-
-  return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      width="100%"
-      height="100%"
-      preserveAspectRatio="xMidYMid meet"
-      className="shb-scene block h-full w-full"
-      aria-hidden="true"
-      role="presentation"
-      focusable="false"
-    >
-      <defs>
-        <linearGradient id="shb-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2c2557" />
-          <stop offset="30%" stopColor="#6b4374" />
-          <stop offset="56%" stopColor="#b85f78" />
-          <stop offset="79%" stopColor="#ef8a6e" />
-          <stop offset="100%" stopColor="#ffc57e" />
-        </linearGradient>
-        <radialGradient id="shb-horizonGlow" cx="50%" cy="82%" r="62%">
-          <stop offset="0%" stopColor="#ffe0a0" stopOpacity="0.82" />
-          <stop offset="46%" stopColor="#ffb774" stopOpacity="0.32" />
-          <stop offset="100%" stopColor="#ffae72" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="shb-sunCore">
-          <stop offset="0%" stopColor="#fff6d2" />
-          <stop offset="45%" stopColor="#ffd06f" />
-          <stop offset="100%" stopColor="#f79a54" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="shb-sunGlow">
-          <stop offset="0%" stopColor="#ffd784" stopOpacity="0.68" />
-          <stop offset="100%" stopColor="#ffbe7d" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="shb-ground" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#c99d72" />
-          <stop offset="100%" stopColor="#8a6b52" />
-        </linearGradient>
-        <linearGradient id="shb-sidewalk" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e8c398" />
-          <stop offset="60%" stopColor="#d3a172" />
-          <stop offset="100%" stopColor="#bb855d" />
-        </linearGradient>
-        <linearGradient id="shb-road" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#84625f" />
-          <stop offset="50%" stopColor="#684c54" />
-          <stop offset="100%" stopColor="#4d3846" />
-        </linearGradient>
-        <linearGradient id="shb-ledge" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e2b585" />
-          <stop offset="55%" stopColor="#c08a5d" />
-          <stop offset="100%" stopColor="#9a6644" />
-        </linearGradient>
-        <linearGradient id="shb-stone" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#f5d9b0" />
-          <stop offset="55%" stopColor="#d8ad7f" />
-          <stop offset="100%" stopColor="#b9825d" />
-        </linearGradient>
-        <linearGradient id="shb-dome" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e7b06b" />
-          <stop offset="55%" stopColor="#b8734f" />
-          <stop offset="100%" stopColor="#8b4f42" />
-        </linearGradient>
-        <linearGradient id="shb-interior" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#fff3c9" />
-          <stop offset="45%" stopColor="#ffd17b" />
-          <stop offset="100%" stopColor="#d98a4c" />
-        </linearGradient>
-        <linearGradient id="shb-doorLight" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffdf9b" stopOpacity="0.84" />
-          <stop offset="100%" stopColor="#ffc574" stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id="shb-shulGlow">
-          <stop offset="0%" stopColor="#ffe2a3" stopOpacity="0.66" />
-          <stop offset="55%" stopColor="#ffc274" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#ffc274" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="shb-window">
-          <stop offset="0%" stopColor="#fff0b4" />
-          <stop offset="60%" stopColor="#ffc66d" />
-          <stop offset="100%" stopColor="#d98745" />
-        </radialGradient>
-        <radialGradient id="shb-lampGlow">
-          <stop offset="0%" stopColor="#ffe8a8" stopOpacity="0.8" />
-          <stop offset="100%" stopColor="#ffd074" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="shb-finaleGlow" cx="50%" cy="52%" r="58%">
-          <stop offset="0%" stopColor="#ffd98e" stopOpacity="0.5" />
-          <stop offset="55%" stopColor="#ffb768" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#ffb768" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="shb-vignette" cx="50%" cy="54%" r="74%">
-          <stop offset="54%" stopColor="#2b1730" stopOpacity="0" />
-          <stop offset="100%" stopColor="#241226" stopOpacity="0.34" />
-        </radialGradient>
-      </defs>
-
-      {animate && <style>{ANIM_CSS}</style>}
-      {preview && <style>{STATIC_CSS}</style>}
-
-      <Sky animate={animate} />
-      <FarSkyline distance={state.distance} />
-
-      {!finished && (
-        <>
-          <DistantShul distance={state.distance} />
-          <ScrollingHomes distance={state.distance} />
-        </>
-      )}
-
-      <Ground distance={state.distance} />
-
-      {finished ? (
-        <Finale collected={state.collected} />
-      ) : (
-        <>
-          <g>
-            {visible.map((object) => (
-              <TrackObjectView
-                key={object.id}
-                object={object}
-                runnerDistance={state.distance}
-                animate={animate}
-              />
-            ))}
-          </g>
-          <Boy state={state} />
-        </>
-      )}
-
-      <rect
-        x={0}
-        y={0}
-        width={W}
-        height={H}
-        fill="url(#shb-vignette)"
-        opacity={finished ? 0.5 : 0.78}
-        pointerEvents="none"
-      />
-    </svg>
-  )
+export interface ShabbatSceneHandle {
+  /** Move the scrolling layers and sprites without a React render. */
+  update(state: RunnerState): void
 }
+
+interface ShabbatSceneProps {
+  state: RunnerState
+  preview?: boolean
+  /** Low-power mode: skip decorative SVG animations and limb loops. */
+  lite?: boolean
+}
+
+export const ShabbatScene = memo(
+  forwardRef<ShabbatSceneHandle, ShabbatSceneProps>(function ShabbatScene(
+    { state, preview = false, lite = false },
+    ref,
+  ) {
+    const finished = state.finished
+    const animate = !preview && !finished && !lite
+
+    const bandRefs = useRef<(SVGGElement | null)[]>([null, null])
+    const homesRef = useRef<SVGGElement | null>(null)
+    const seamsRef = useRef<SVGGElement | null>(null)
+    const dashesRef = useRef<SVGGElement | null>(null)
+    const shulRef = useRef<SVGGElement | null>(null)
+    const boyRef = useRef<SVGGElement | null>(null)
+    const boyShadowRef = useRef<SVGEllipseElement | null>(null)
+    const objectRefs = useRef(new Map<number, SVGGElement>())
+    const objectVisibility = useRef(new Map<number, boolean>())
+    const lastState = useRef<RunnerState | null>(null)
+
+    const applyState = useCallback(
+      (next: RunnerState) => {
+        if (preview) return
+        lastState.current = next
+
+        const distance = next.distance
+        bandRefs.current.forEach((node, index) => {
+          if (!node) return
+          const band = SKYLINE_BANDS[index]
+          const shift = wrap(distance * band.rate, band.tile)
+          node.setAttribute('transform', `translate(${-shift} 0)`)
+        })
+
+        if (homesRef.current) {
+          homesRef.current.setAttribute('transform', `translate(${-wrap(distance * 2.3, HOME_TILE)} 0)`)
+        }
+        if (seamsRef.current) {
+          seamsRef.current.setAttribute('transform', `translate(${-wrap(distance * PX_PER_UNIT, 76)} 0)`)
+        }
+        if (dashesRef.current) {
+          dashesRef.current.setAttribute('transform', `translate(${-wrap(distance * PX_PER_UNIT, 148)} 0)`)
+        }
+        if (shulRef.current) {
+          const progress = Math.min(1, Math.max(0, distance / 1500))
+          shulRef.current.setAttribute(
+            'transform',
+            `translate(${872 - progress * 96} 486) scale(${0.34 + progress * 0.09})`,
+          )
+        }
+
+        for (const object of next.objects) {
+          const node = objectRefs.current.get(object.id)
+          if (!node) continue
+          const ahead = object.distance - distance
+          const isVisible =
+            object.status !== 'collected' && ahead >= AHEAD_MIN && ahead <= AHEAD_MAX
+          // Only touch the DOM when visibility flips: writing style on every
+          // object each frame forces Safari to recalc the whole SVG.
+          if (objectVisibility.current.get(object.id) !== isVisible) {
+            node.style.display = isVisible ? '' : 'none'
+            objectVisibility.current.set(object.id, isVisible)
+          }
+          if (isVisible) {
+            node.setAttribute('transform', `translate(${RUNNER_X + ahead * PX_PER_UNIT} 0)`)
+          }
+        }
+
+        const jump = next.finished ? 0 : jumpHeight(next)
+        const feetY = GROUND - jump * JUMP_PX
+        boyRef.current?.setAttribute(
+          'transform',
+          `translate(${RUNNER_X} ${feetY}) scale(${BOY_SCALE})`,
+        )
+        if (boyShadowRef.current) {
+          boyShadowRef.current.setAttribute('rx', String(66 - jump * 12))
+          boyShadowRef.current.setAttribute('ry', String(7 - jump * 2))
+          boyShadowRef.current.setAttribute('opacity', String(0.86 - jump * 0.52))
+        }
+      },
+      [preview],
+    )
+
+    useImperativeHandle(ref, () => ({ update: applyState }), [applyState])
+
+    // A pose/collection re-render uses the React state captured when that
+    // update was scheduled. By commit time the game may already be a frame or
+    // two ahead, so restore the newest transforms before the browser paints.
+    useLayoutEffect(() => {
+      // React may have just rewritten style/transform from its committed state;
+      // forget what we wrote so the latest imperative state wins the repaint.
+      objectVisibility.current.clear()
+      if (lastState.current) applyState(lastState.current)
+    })
+
+    return (
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        width="100%"
+        height="100%"
+        preserveAspectRatio="xMidYMid meet"
+        className={`shb-scene block h-full w-full ${lite ? 'shb-scene--lite' : ''}`}
+        aria-hidden="true"
+        role="presentation"
+        focusable="false"
+      >
+        <defs>
+          <linearGradient id="shb-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#2c2557" />
+            <stop offset="30%" stopColor="#6b4374" />
+            <stop offset="56%" stopColor="#b85f78" />
+            <stop offset="79%" stopColor="#ef8a6e" />
+            <stop offset="100%" stopColor="#ffc57e" />
+          </linearGradient>
+          <radialGradient id="shb-horizonGlow" cx="50%" cy="82%" r="62%">
+            <stop offset="0%" stopColor="#ffe0a0" stopOpacity="0.82" />
+            <stop offset="46%" stopColor="#ffb774" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#ffae72" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="shb-sunCore">
+            <stop offset="0%" stopColor="#fff6d2" />
+            <stop offset="45%" stopColor="#ffd06f" />
+            <stop offset="100%" stopColor="#f79a54" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="shb-sunGlow">
+            <stop offset="0%" stopColor="#ffd784" stopOpacity="0.68" />
+            <stop offset="100%" stopColor="#ffbe7d" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="shb-ground" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#c99d72" />
+            <stop offset="100%" stopColor="#8a6b52" />
+          </linearGradient>
+          <linearGradient id="shb-sidewalk" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#e8c398" />
+            <stop offset="60%" stopColor="#d3a172" />
+            <stop offset="100%" stopColor="#bb855d" />
+          </linearGradient>
+          <linearGradient id="shb-road" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#84625f" />
+            <stop offset="50%" stopColor="#684c54" />
+            <stop offset="100%" stopColor="#4d3846" />
+          </linearGradient>
+          <linearGradient id="shb-ledge" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#e2b585" />
+            <stop offset="55%" stopColor="#c08a5d" />
+            <stop offset="100%" stopColor="#9a6644" />
+          </linearGradient>
+          <linearGradient id="shb-stone" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#f5d9b0" />
+            <stop offset="55%" stopColor="#d8ad7f" />
+            <stop offset="100%" stopColor="#b9825d" />
+          </linearGradient>
+          <linearGradient id="shb-dome" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#e7b06b" />
+            <stop offset="55%" stopColor="#b8734f" />
+            <stop offset="100%" stopColor="#8b4f42" />
+          </linearGradient>
+          <linearGradient id="shb-interior" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#fff3c9" />
+            <stop offset="45%" stopColor="#ffd17b" />
+            <stop offset="100%" stopColor="#d98a4c" />
+          </linearGradient>
+          <linearGradient id="shb-doorLight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffdf9b" stopOpacity="0.84" />
+            <stop offset="100%" stopColor="#ffc574" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="shb-shulGlow">
+            <stop offset="0%" stopColor="#ffe2a3" stopOpacity="0.66" />
+            <stop offset="55%" stopColor="#ffc274" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#ffc274" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="shb-window">
+            <stop offset="0%" stopColor="#fff0b4" />
+            <stop offset="60%" stopColor="#ffc66d" />
+            <stop offset="100%" stopColor="#d98745" />
+          </radialGradient>
+          <radialGradient id="shb-lampGlow">
+            <stop offset="0%" stopColor="#ffe8a8" stopOpacity="0.8" />
+            <stop offset="100%" stopColor="#ffd074" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="shb-finaleGlow" cx="50%" cy="52%" r="58%">
+            <stop offset="0%" stopColor="#ffd98e" stopOpacity="0.5" />
+            <stop offset="55%" stopColor="#ffb768" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#ffb768" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="shb-vignette" cx="50%" cy="54%" r="74%">
+            <stop offset="54%" stopColor="#2b1730" stopOpacity="0" />
+            <stop offset="100%" stopColor="#241226" stopOpacity="0.34" />
+          </radialGradient>
+        </defs>
+
+        {animate && <style>{ANIM_CSS}</style>}
+        {preview && <style>{STATIC_CSS}</style>}
+
+        <Sky animate={animate} />
+        <FarSkyline
+          distance={state.distance}
+          bandRefs={bandRefs}
+        />
+
+        {!finished && (
+          <>
+            <DistantShul distance={state.distance} groupRef={shulRef} />
+            <ScrollingHomes distance={state.distance} groupRef={homesRef} />
+          </>
+        )}
+
+        <Ground distance={state.distance} seamsRef={seamsRef} dashesRef={dashesRef} />
+
+        {finished ? (
+          <Finale collected={state.collected} />
+        ) : (
+          <>
+            <g>
+              {state.objects.map((object) => {
+                const ahead = object.distance - state.distance
+                const visible =
+                  object.status !== 'collected' && ahead >= AHEAD_MIN && ahead <= AHEAD_MAX
+                return (
+                  <TrackObjectView
+                    key={object.id}
+                    object={object}
+                    x={RUNNER_X + ahead * PX_PER_UNIT}
+                    animate={animate}
+                    visible={visible}
+                    register={(node) => {
+                      if (node) objectRefs.current.set(object.id, node)
+                      else objectRefs.current.delete(object.id)
+                    }}
+                  />
+                )
+              })}
+            </g>
+            <Boy state={state} bodyRef={boyRef} shadowRef={boyShadowRef} />
+          </>
+        )}
+
+        <rect
+          x={0}
+          y={0}
+          width={W}
+          height={H}
+          fill="url(#shb-vignette)"
+          opacity={finished ? 0.5 : 0.78}
+          pointerEvents="none"
+        />
+      </svg>
+    )
+  }),
+)
 
 // ------------------------------------------------------------- visible track
-
-/**
- * One feature per beat, sorted by distance. Filtering by the visible window and
- * de-duplicating by distance keeps a beat from ever drawing itself twice.
- */
-function selectVisible(state: RunnerState): TrackObject[] {
-  const seen = new Set<number>()
-  return state.objects
-    .filter((object) => {
-      const ahead = object.distance - state.distance
-      if (ahead < AHEAD_MIN || ahead > AHEAD_MAX) return false
-      // A collected treasure is in the boy's arms; everything else lingers a
-      // little behind him as it scrolls out of frame.
-      if (object.status === 'collected') return false
-      if (seen.has(object.distance)) return false
-      seen.add(object.distance)
-      return true
-    })
-    .sort((a, b) => a.distance - b.distance)
-}
 
 // ---------------------------------------------------------------- sky + land
 
@@ -303,8 +408,14 @@ const SkylineTile = memo(function SkylineTile({
   )
 })
 
+const SKYLINE_BANDS = [
+  { rate: 0.5, tile: 640, base: 452, fill: '#7a5678', opacity: 0.32, scaleY: 0.8, warm: false },
+  { rate: 1.05, tile: 560, base: 480, fill: '#5c3f5f', opacity: 0.44, scaleY: 1, warm: true },
+] as const
+
 function SkylineBand({
   distance,
+  register,
   rate,
   tile,
   base,
@@ -314,6 +425,7 @@ function SkylineBand({
   warm = false,
 }: {
   distance: number
+  register: (node: SVGGElement | null) => void
   rate: number
   tile: number
   base: number
@@ -323,10 +435,11 @@ function SkylineBand({
   warm?: boolean
 }) {
   const shift = wrap(distance * rate, tile)
+  const copies = Math.ceil((W + tile) / tile)
   return (
-    <g>
-      {[-1, 0, 1, 2].map((copy) => (
-        <g key={copy} transform={`translate(${copy * tile - shift} 0)`}>
+    <g ref={register} transform={`translate(${-shift} 0)`}>
+      {Array.from({ length: copies }, (_, copy) => (
+        <g key={copy} transform={`translate(${copy * tile} 0)`}>
           <SkylineTile base={base} fill={fill} opacity={opacity} scaleY={scaleY} warm={warm} />
         </g>
       ))}
@@ -334,11 +447,31 @@ function SkylineBand({
   )
 }
 
-function FarSkyline({ distance }: { distance: number }) {
+function FarSkyline({
+  distance,
+  bandRefs,
+}: {
+  distance: number
+  bandRefs: RefObject<(SVGGElement | null)[]>
+}) {
   return (
     <g>
-      <SkylineBand distance={distance} rate={0.5} tile={640} base={452} fill="#7a5678" opacity={0.32} scaleY={0.8} />
-      <SkylineBand distance={distance} rate={1.05} tile={560} base={480} fill="#5c3f5f" opacity={0.44} scaleY={1} warm />
+      {SKYLINE_BANDS.map((band, index) => (
+        <SkylineBand
+          key={band.tile}
+          distance={distance}
+          register={(node) => {
+            bandRefs.current[index] = node
+          }}
+          rate={band.rate}
+          tile={band.tile}
+          base={band.base}
+          fill={band.fill}
+          opacity={band.opacity}
+          scaleY={band.scaleY}
+          warm={band.warm}
+        />
+      ))}
     </g>
   )
 }
@@ -400,12 +533,18 @@ const HomeTile = memo(function HomeTile() {
   )
 })
 
-function ScrollingHomes({ distance }: { distance: number }) {
+function ScrollingHomes({
+  distance,
+  groupRef,
+}: {
+  distance: number
+  groupRef: RefObject<SVGGElement | null>
+}) {
   const shift = wrap(distance * 2.3, HOME_TILE)
   return (
-    <g>
-      {[-1, 0, 1, 2].map((copy) => (
-        <g key={copy} transform={`translate(${copy * HOME_TILE - shift} 0)`}>
+    <g ref={groupRef} transform={`translate(${-shift} 0)`}>
+      {[0, 1, 2].map((copy) => (
+        <g key={copy} transform={`translate(${copy * HOME_TILE} 0)`}>
           <HomeTile />
         </g>
       ))}
@@ -531,18 +670,26 @@ function Lamp({ x, y, scale }: { x: number; y: number; scale: number }) {
 
 // --------------------------------------------------------------------- street
 
-function Ground({ distance }: { distance: number }) {
+function Ground({
+  distance,
+  seamsRef,
+  dashesRef,
+}: {
+  distance: number
+  seamsRef: RefObject<SVGGElement | null>
+  dashesRef: RefObject<SVGGElement | null>
+}) {
   const seamShift = wrap(distance * PX_PER_UNIT, 76)
-  const seams = Array.from({ length: 19 }, (_, i) => i * 76 - seamShift)
+  const seams = Array.from({ length: 19 }, (_, i) => i * 76 - 76)
   const dashShift = wrap(distance * PX_PER_UNIT, 148)
-  const dashes = Array.from({ length: 11 }, (_, i) => i * 148 - dashShift)
+  const dashes = Array.from({ length: 11 }, (_, i) => i * 148 - 148)
 
   return (
     <g>
       <rect x={0} y={GROUND} width={W} height={H - GROUND} fill="url(#shb-ground)" />
       <rect x={0} y={GROUND} width={W} height={46} fill="url(#shb-sidewalk)" />
       <rect x={0} y={GROUND} width={W} height={4} fill="#ffe0b0" opacity="0.5" />
-      <g stroke="#a97857" strokeWidth={1.4} opacity="0.26">
+      <g ref={seamsRef} transform={`translate(${-seamShift} 0)`} stroke="#a97857" strokeWidth={1.4} opacity="0.26">
         {seams.map((x) => (
           <line key={x} x1={x} y1={GROUND + 4} x2={x} y2={GROUND + 44} />
         ))}
@@ -550,7 +697,7 @@ function Ground({ distance }: { distance: number }) {
       <rect x={0} y={GROUND + 46} width={W} height={7} fill="#e6bc8c" />
       <rect x={0} y={GROUND + 53} width={W} height={H - GROUND - 53} fill="url(#shb-road)" />
       <line x1={0} y1={GROUND + 53} x2={W} y2={GROUND + 53} stroke="#5c4048" strokeWidth={2} opacity="0.5" />
-      <g fill="#f4dfba" opacity="0.15">
+      <g ref={dashesRef} transform={`translate(${-dashShift} 0)`} fill="#f4dfba" opacity="0.15">
         {dashes.map((x) => (
           <rect key={x} x={x} y={GROUND + 92} width={54} height={5} rx={2.5} />
         ))}
@@ -673,14 +820,20 @@ const Shul = memo(function Shul({
 })
 
 /** A small shul on the horizon that grows a little as the run goes on. */
-function DistantShul({ distance }: { distance: number }) {
+function DistantShul({
+  distance,
+  groupRef,
+}: {
+  distance: number
+  groupRef: RefObject<SVGGElement | null>
+}) {
   // Smooth motion every frame: the transform sits on a plain <g> so the
   // memoized Shul subtree is reconciled once and then left alone.
   const progress = Math.min(1, Math.max(0, distance / 1500))
   const x = 872 - progress * 96
   const scale = 0.34 + progress * 0.09
   return (
-    <g transform={`translate(${x} 486) scale(${scale})`}>
+    <g ref={groupRef} transform={`translate(${x} 486) scale(${scale})`}>
       <Shul x={0} y={0} scale={1} />
     </g>
   )
@@ -690,23 +843,32 @@ function DistantShul({ distance }: { distance: number }) {
 
 function TrackObjectView({
   object,
-  runnerDistance,
+  x,
   animate,
+  visible,
+  register,
 }: {
   object: TrackObject
-  runnerDistance: number
+  x: number
   animate: boolean
+  visible: boolean
+  register: (node: SVGGElement | null) => void
 }) {
-  const x = RUNNER_X + (object.distance - runnerDistance) * PX_PER_UNIT
-
   if (object.type === 'reward') {
     const high = object.elevation === 'high'
     // High rewards clear the standing silhouette and meet the jumping head/hand.
     const centerY = GROUND - (high ? 235 : 45)
     return (
-      <g transform={`translate(${x} ${centerY}) scale(${high ? 0.75 : 0.65})`}>
-        <g className={animate ? 'shb-reward-float' : undefined}>
-          <RewardArt kind={object.kind as RewardKind} />
+      <g
+        ref={register}
+        data-track-id={object.id}
+        transform={`translate(${x} 0)`}
+        style={visible ? undefined : { display: 'none' }}
+      >
+        <g transform={`translate(0 ${centerY}) scale(${high ? 0.75 : 0.65})`}>
+          <g className={animate ? 'shb-reward-float' : undefined}>
+            <RewardArt kind={object.kind as RewardKind} />
+          </g>
         </g>
       </g>
     )
@@ -718,9 +880,14 @@ function TrackObjectView({
   const base = raised ? GROUND - 45 : GROUND
 
   return (
-    <g>
-      {raised && <RaisedPlatform x={x} top={base} />}
-      <g transform={`translate(${x} ${base}) scale(${scale})`}>
+    <g
+      ref={register}
+      data-track-id={object.id}
+      transform={`translate(${x} 0)`}
+      style={visible ? undefined : { display: 'none' }}
+    >
+      {raised && <RaisedPlatform top={base} />}
+      <g transform={`translate(0 ${base}) scale(${scale})`}>
         <ObstacleArt kind={object.kind as ObstacleKind} />
       </g>
     </g>
@@ -728,12 +895,12 @@ function TrackObjectView({
 }
 
 /** A simple ledge that holds a raised obstacle above the pavement. */
-function RaisedPlatform({ x, top }: { x: number; top: number }) {
+function RaisedPlatform({ top }: { top: number }) {
   return (
     <g>
-      <ellipse cx={x} cy={GROUND + 4} rx={52} ry={8} fill="rgba(47,26,20,.2)" />
+      <ellipse cx={0} cy={GROUND + 4} rx={52} ry={8} fill="rgba(47,26,20,.2)" />
       <rect
-        x={x - 44}
+        x={-44}
         y={top}
         width={88}
         height={GROUND - top + 4}
@@ -742,15 +909,23 @@ function RaisedPlatform({ x, top }: { x: number; top: number }) {
         stroke="#7a513d"
         strokeWidth={2}
       />
-      <rect x={x - 44} y={top} width={88} height={9} rx={4} fill="#ecc79c" opacity="0.85" />
-      <rect x={x - 44} y={top + 9} width={88} height={4} fill="#000" opacity="0.06" />
+      <rect x={-44} y={top} width={88} height={9} rx={4} fill="#ecc79c" opacity="0.85" />
+      <rect x={-44} y={top + 9} width={88} height={4} fill="#000" opacity="0.06" />
     </g>
   )
 }
 
 // ----------------------------------------------------------------------- boy
 
-function Boy({ state }: { state: RunnerState }) {
+function Boy({
+  state,
+  bodyRef,
+  shadowRef,
+}: {
+  state: RunnerState
+  bodyRef: RefObject<SVGGElement | null>
+  shadowRef: RefObject<SVGEllipseElement | null>
+}) {
   const jump = state.finished ? 0 : jumpHeight(state)
   const jumping = !state.finished && state.jumpTime >= 0
   const stumbling = !state.finished && state.stumbleTime > 0
@@ -760,6 +935,7 @@ function Boy({ state }: { state: RunnerState }) {
   return (
     <g>
       <ellipse
+        ref={shadowRef}
         cx={RUNNER_X}
         cy={GROUND + 2}
         rx={66 - jump * 12}
@@ -767,7 +943,7 @@ function Boy({ state }: { state: RunnerState }) {
         fill="rgba(42,24,28,.3)"
         opacity={0.86 - jump * 0.52}
       />
-      <g transform={`translate(${RUNNER_X} ${feetY}) scale(${BOY_SCALE})`}>
+      <g ref={bodyRef} transform={`translate(${RUNNER_X} ${feetY}) scale(${BOY_SCALE})`}>
         <BoyArt running={running} jumping={jumping} stumbling={stumbling} celebrating={state.finished} />
       </g>
     </g>
