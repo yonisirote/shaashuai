@@ -100,14 +100,12 @@ function PlayIcon() {
 
 function GameCard({ card }: { card: GameCardSpec }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const hoveredRef = useRef(false)
-  const focusedRef = useRef(false)
   const tappedRef = useRef(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    return startPreview(canvas, card.kind, () => hoveredRef.current || focusedRef.current)
+    return startPreview(canvas, card.kind)
   }, [card.kind])
 
   function handlePointerDown() {
@@ -130,18 +128,6 @@ function GameCard({ card }: { card: GameCardSpec }) {
       href={card.href}
       onPointerDown={handlePointerDown}
       onClick={handleClick}
-      onPointerEnter={() => {
-        hoveredRef.current = true
-      }}
-      onPointerLeave={() => {
-        hoveredRef.current = false
-      }}
-      onFocus={() => {
-        focusedRef.current = true
-      }}
-      onBlur={() => {
-        focusedRef.current = false
-      }}
       className="group relative flex flex-col overflow-hidden rounded-[26px] border-[2.5px] border-[#fff9ec]/95 bg-[#24160d] shadow-[0_14px_32px_rgba(40,24,10,0.24),0_4px_10px_rgba(40,24,10,0.14)] ring-1 ring-amber-950/10 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.02] hover:border-white hover:shadow-[0_22px_44px_rgba(40,24,10,0.32)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff6dc] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
     >
       <div className="relative w-full overflow-hidden bg-[#2b1d12]">

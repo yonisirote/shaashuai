@@ -1,5 +1,4 @@
 import {
-  INK_DARK,
   INK_SOFT,
   createOffscreenCache,
   mulberry32,
@@ -57,7 +56,7 @@ export const PX_PER_UNIT = 11
 export const RUNNER_X = 330
 /** World pixels of lift at a normalised jump height of 1. */
 export const JUMP_PX = 200
-const WALL_TOP = 448
+const WALL_TOP = 492
 const SIDEWALK_Y = 562
 const HORIZON_Y = 480
 const SHUL_DOOR_OFFSET = 38
@@ -72,10 +71,10 @@ interface SkyKey {
   hor: RGB
 }
 const SKY_KEYS: readonly SkyKey[] = [
-  { t: 0, top: [236, 200, 128], mid: [248, 200, 130], hor: [255, 232, 176] },
-  { t: 0.4, top: [214, 140, 112], mid: [246, 158, 108], hor: [255, 204, 140] },
-  { t: 0.72, top: [92, 74, 140], mid: [186, 104, 126], hor: [252, 160, 120] },
-  { t: 1, top: [22, 34, 92], mid: [60, 56, 128], hor: [146, 92, 140] },
+  { t: 0, top: [132, 194, 232], mid: [236, 224, 180], hor: [255, 240, 200] },
+  { t: 0.42, top: [154, 174, 208], mid: [248, 200, 134], hor: [255, 222, 152] },
+  { t: 0.76, top: [116, 118, 174], mid: [240, 148, 118], hor: [255, 184, 114] },
+  { t: 1, top: [72, 86, 148], mid: [222, 120, 126], hor: [255, 168, 98] },
 ]
 
 function mixRgb(a: RGB, b: RGB, t: number): [number, number, number] {
@@ -164,70 +163,84 @@ const BALUSTRADE_W = 240
 const BALUSTRADE_H = SIDEWALK_Y - WALL_TOP
 
 function paintBalustrade(c: CanvasRenderingContext2D, w: number, h: number): void {
-  const stone = '#e9d5aa'
-  const shade = '#c9ab78'
+  const rng = mulberry32(4141)
+  const inkWall = 'rgba(84, 58, 38, 0.55)'
   c.lineJoin = 'round'
-  c.lineWidth = 2
-  c.strokeStyle = INK_SOFT
-  const capH = 16
-  const baseH = 20
-  // Balusters.
-  for (let i = 0; i < 6; i++) {
-    const cx = 20 + i * 40
-    const top = capH + 2
-    const bot = h - baseH - 1
-    const g = c.createLinearGradient(cx - 10, 0, cx + 10, 0)
-    g.addColorStop(0, shade)
-    g.addColorStop(0.4, '#f6e7c4')
-    g.addColorStop(1, shade)
-    c.fillStyle = g
-    c.beginPath()
-    c.moveTo(cx - 6, top)
-    c.lineTo(cx + 6, top)
-    c.lineTo(cx + 5, top + 8)
-    c.quadraticCurveTo(cx + 12, top + 24, cx + 6, top + 40)
-    c.lineTo(cx + 5, top + 50)
-    c.quadraticCurveTo(cx + 11, top + 62, cx + 7, bot)
-    c.lineTo(cx - 7, bot)
-    c.quadraticCurveTo(cx - 11, top + 62, cx - 5, top + 50)
-    c.lineTo(cx - 6, top + 40)
-    c.quadraticCurveTo(cx - 12, top + 24, cx - 5, top + 8)
-    c.closePath()
-    c.fill()
-    c.stroke()
+  c.lineCap = 'round'
+
+  // Base sandstone wall body
+  const baseGrad = c.createLinearGradient(0, 10, 0, h)
+  baseGrad.addColorStop(0, '#ebd8b0')
+  baseGrad.addColorStop(1, '#cfb082')
+  c.fillStyle = baseGrad
+  c.fillRect(0, 10, w, h - 10)
+
+  // Ashlar Jerusalem limestone courses
+  const courseH = Math.max(14, (h - 16) / 3)
+  const tones = ['#f0dfc0', '#e6cfab', '#edd3ad', '#e0c498', '#ecd7b4']
+  for (let r = 0; r < 3; r++) {
+    const cy = 12 + r * courseH
+    const offset = r % 2 ? 28 : 0
+    for (let cx = -offset; cx < w; cx += 60) {
+      const bw = 58
+      c.fillStyle = tones[(r * 3 + Math.floor((cx + 60) / 60)) % tones.length]
+      roundRectPath(c, cx + 1.2, cy + 1.2, bw - 2.4, courseH - 2.4, 3)
+      c.fill()
+      c.strokeStyle = inkWall
+      c.lineWidth = 1.1
+      c.stroke()
+      // Soft top sunlit lip
+      c.fillStyle = 'rgba(255, 250, 232, 0.35)'
+      c.fillRect(cx + 3, cy + 2.5, bw - 6, 2)
+    }
   }
-  // Top & bottom rails.
-  c.fillStyle = stone
-  roundRectPath(c, -2, 0, w + 4, capH, 4)
-  c.fill()
-  c.stroke()
-  roundRectPath(c, -2, h - baseH, w + 4, baseH, 4)
-  c.fill()
-  c.stroke()
-  c.fillStyle = 'rgba(255,255,255,0.35)'
-  c.fillRect(0, 2, w, 3)
-  // Pier (half at each edge so the tile wraps).
-  for (const px of [0, w]) {
-    const g = c.createLinearGradient(px - 18, 0, px + 18, 0)
-    g.addColorStop(0, shade)
-    g.addColorStop(0.5, '#f1e1b9')
-    g.addColorStop(1, shade)
-    c.fillStyle = g
-    roundRectPath(c, px - 17, -2, 34, h + 2, 3)
-    c.fill()
-    c.stroke()
-    c.fillStyle = stone
-    roundRectPath(c, px - 21, 0, 42, 11, 3)
-    c.fill()
-    c.stroke()
-    c.strokeStyle = 'rgba(92,64,48,0.35)'
-    for (let y = 28; y < h - 4; y += 22) {
+
+  // Delicate rosemary & olive leaf sprigs peeking cleanly from behind wall coping
+  const tufts = [48, 128, 192]
+  for (const tx of tufts) {
+    c.fillStyle = rng() > 0.5 ? '#6d8d4a' : '#7b9954'
+    c.strokeStyle = 'rgba(54, 72, 34, 0.55)'
+    c.lineWidth = 0.9
+    for (let k = -2; k <= 2; k++) {
       c.beginPath()
-      c.moveTo(px - 17, y)
-      c.lineTo(px + 17, y)
+      c.ellipse(tx + k * 5, 6 + Math.abs(k) * 1.4, 5.2, 2.3, k * 0.38, 0, Math.PI * 2)
+      c.fill()
       c.stroke()
     }
-    c.strokeStyle = INK_SOFT
+  }
+
+  // Weathered rounded top coping slab + lower base plinth
+  const cope = c.createLinearGradient(0, 4, 0, 14)
+  cope.addColorStop(0, '#f7ebd0')
+  cope.addColorStop(1, '#dfc394')
+  c.fillStyle = cope
+  roundRectPath(c, -2, 4, w + 4, 10, 3)
+  c.fill()
+  c.strokeStyle = inkWall
+  c.lineWidth = 1.3
+  c.stroke()
+
+  c.fillStyle = '#c4a474'
+  roundRectPath(c, -2, h - 8, w + 4, 9, 2)
+  c.fill()
+  c.stroke()
+
+  // Subtle stone piers wrapping across seams
+  for (const px of [0, w]) {
+    const g = c.createLinearGradient(px - 14, 0, px + 14, 0)
+    g.addColorStop(0, '#cfaf7e')
+    g.addColorStop(0.5, '#f2e3c2')
+    g.addColorStop(1, '#c8a675')
+    c.fillStyle = g
+    roundRectPath(c, px - 14, 2, 28, h - 1, 3)
+    c.fill()
+    c.strokeStyle = inkWall
+    c.lineWidth = 1.3
+    c.stroke()
+    roundRectPath(c, px - 17, 0, 34, 8, 2.5)
+    c.fillStyle = '#f8ecd4'
+    c.fill()
+    c.stroke()
   }
 }
 
@@ -236,15 +249,16 @@ const COBBLE_H = 234
 
 function paintCobbles(c: CanvasRenderingContext2D, w: number, h: number): void {
   const rng = mulberry32(5150)
-  c.fillStyle = '#b79b6d'
+  // Warm mortar bed
+  c.fillStyle = '#aa8e68'
   c.fillRect(0, 0, w, h)
   const rowH = 26
   const rows = Math.ceil(h / rowH)
   for (let r = 0; r < rows; r++) {
     const widths: number[] = []
     let total = 0
-    while (total < w - 30) {
-      const sw = 40 + rng() * 26
+    while (total < w - 34) {
+      const sw = 38 + rng() * 34
       widths.push(sw)
       total += sw
     }
@@ -253,20 +267,28 @@ function paintCobbles(c: CanvasRenderingContext2D, w: number, h: number): void {
     let x = 0
     for (const sw0 of widths) {
       const sw = sw0 * scale
-      const tone = rng()
-      const light = 205 + tone * 26
-      c.fillStyle = `rgb(${light | 0}, ${(light - 22) | 0}, ${(light - 62) | 0})`
-      roundRectPath(c, x + 1.6, r * rowH + 1.6, sw - 3.2, rowH - 3.2, 6)
+      const warm = rng()
+      const blush = rng() * 10
+      const baseR = 216 + warm * 24
+      const baseG = 194 + warm * 20 - blush * 0.3
+      const baseB = 152 + warm * 16 - blush * 0.4
+      c.fillStyle = `rgb(${baseR | 0}, ${baseG | 0}, ${baseB | 0})`
+      roundRectPath(c, x + 1.5, r * rowH + 1.5, sw - 3, rowH - 3, 7)
       c.fill()
-      c.fillStyle = 'rgba(255, 244, 214, 0.38)'
-      roundRectPath(c, x + 4, r * rowH + 3, sw - 8, 5, 3)
+      c.strokeStyle = 'rgba(94, 68, 44, 0.25)'
+      c.lineWidth = 1
+      c.stroke()
+      // Sunlit top edge highlight
+      c.fillStyle = 'rgba(255, 246, 222, 0.42)'
+      roundRectPath(c, x + 4, r * rowH + 3, sw - 8, 4.5, 2.5)
       c.fill()
-      c.fillStyle = 'rgba(96, 66, 40, 0.16)'
-      c.fillRect(x + 5, r * rowH + rowH - 7, sw - 10, 3)
-      if (rng() > 0.55) {
-        c.fillStyle = 'rgba(80, 56, 36, 0.18)'
+      // Gentle lower contact lip
+      c.fillStyle = 'rgba(96, 66, 40, 0.12)'
+      c.fillRect(x + 5, r * rowH + rowH - 6, sw - 10, 2.5)
+      if (rng() > 0.45) {
+        c.fillStyle = 'rgba(116, 86, 54, 0.16)'
         c.beginPath()
-        c.arc(x + sw * rng(), r * rowH + rowH * 0.5, 1.5 + rng() * 2, 0, Math.PI * 2)
+        c.arc(x + sw * (0.25 + 0.5 * rng()), r * rowH + rowH * 0.55, 1.2 + rng() * 1.8, 0, Math.PI * 2)
         c.fill()
       }
       x += sw
@@ -278,46 +300,62 @@ function paintLamp(c: CanvasRenderingContext2D, w: number, h: number): void {
   const cx = w / 2
   c.lineCap = 'round'
   c.lineJoin = 'round'
-  c.strokeStyle = '#1f1a24'
-  c.fillStyle = '#2d2733'
-  c.lineWidth = 2
-  // Post.
-  roundRectPath(c, cx - 5, 66, 10, h - 66, 3)
+  c.strokeStyle = '#29222c'
+  c.fillStyle = '#3b323d'
+  c.lineWidth = 1.6
+  // Slim wrought-iron shaft + fluted base
+  roundRectPath(c, cx - 3.6, 68, 7.2, h - 68, 3)
   c.fill()
   c.stroke()
-  roundRectPath(c, cx - 11, h - 18, 22, 18, 4)
+  roundRectPath(c, cx - 9.5, h - 18, 19, 18, 4)
   c.fill()
   c.stroke()
-  // Scroll arm.
-  c.lineWidth = 3
-  c.beginPath()
-  c.moveTo(cx, 98)
-  c.bezierCurveTo(cx + 18, 98, cx + 20, 80, cx + 8, 74)
+  roundRectPath(c, cx - 6, h - 42, 12, 6, 2)
+  c.fill()
   c.stroke()
-  // Lantern.
-  c.lineWidth = 2
-  c.fillStyle = '#2d2733'
+  // Decorative scroll bracket
+  c.lineWidth = 2.2
   c.beginPath()
-  c.moveTo(cx - 17, 30)
-  c.lineTo(cx, 12)
-  c.lineTo(cx + 17, 30)
+  c.moveTo(cx, 96)
+  c.bezierCurveTo(cx + 15, 96, cx + 17, 79, cx + 7, 73)
+  c.stroke()
+  // Warm glowing lantern housing + brass dome finial
+  c.lineWidth = 1.6
+  c.fillStyle = '#c89b44'
+  c.beginPath()
+  c.arc(cx, 13, 3.2, 0, Math.PI * 2)
+  c.fill()
+  c.stroke()
+  c.fillStyle = '#3b323d'
+  c.beginPath()
+  c.moveTo(cx - 15, 32)
+  c.lineTo(cx, 15)
+  c.lineTo(cx + 15, 32)
   c.closePath()
   c.fill()
   c.stroke()
-  const g = c.createLinearGradient(0, 30, 0, 68)
-  g.addColorStop(0, '#fff2bd')
-  g.addColorStop(1, '#ffc15a')
+  const g = c.createLinearGradient(0, 32, 0, 68)
+  g.addColorStop(0, '#fff7cf')
+  g.addColorStop(1, '#ffca6b')
   c.fillStyle = g
   c.beginPath()
-  c.moveTo(cx - 14, 30)
-  c.lineTo(cx + 14, 30)
-  c.lineTo(cx + 11, 66)
-  c.lineTo(cx - 11, 66)
+  c.moveTo(cx - 12, 32)
+  c.lineTo(cx + 12, 32)
+  c.lineTo(cx + 9.5, 66)
+  c.lineTo(cx - 9.5, 66)
   c.closePath()
   c.fill()
   c.stroke()
-  c.fillStyle = '#2d2733'
-  roundRectPath(c, cx - 13, 64, 26, 7, 3)
+  c.strokeStyle = 'rgba(59, 50, 61, 0.55)'
+  c.lineWidth = 1.1
+  c.beginPath()
+  c.moveTo(cx, 32)
+  c.lineTo(cx, 66)
+  c.stroke()
+  c.strokeStyle = '#29222c'
+  c.lineWidth = 1.6
+  c.fillStyle = '#3b323d'
+  roundRectPath(c, cx - 11, 64, 22, 6, 2.5)
   c.fill()
   c.stroke()
 }
@@ -328,17 +366,12 @@ const LAMP_SPACING = 720
 const LAMP_FACTOR = 0.9
 
 function paintCone(c: CanvasRenderingContext2D, w: number, h: number): void {
-  const g = c.createLinearGradient(0, 0, 0, h)
-  g.addColorStop(0, 'rgba(255, 214, 120, 0.55)')
+  const g = c.createRadialGradient(w * 0.5, 16, 4, w * 0.5, h * 0.45, h * 0.72)
+  g.addColorStop(0, 'rgba(255, 224, 138, 0.42)')
+  g.addColorStop(0.45, 'rgba(255, 200, 102, 0.16)')
   g.addColorStop(1, 'rgba(255, 190, 90, 0)')
   c.fillStyle = g
-  c.beginPath()
-  c.moveTo(w * 0.46, 0)
-  c.lineTo(w * 0.54, 0)
-  c.lineTo(w, h)
-  c.lineTo(0, h)
-  c.closePath()
-  c.fill()
+  c.fillRect(0, 0, w, h)
 }
 
 function paintPedestal(c: CanvasRenderingContext2D, w: number, h: number): void {
@@ -455,6 +488,17 @@ export class ShabbatRenderer {
     this.resetTzitzit(RUNNER_X, GROUND_Y - 60)
   }
 
+  /** Step pose & tzitzit cleanly for static preview snapshots. */
+  seedStaticPose(runner: RunnerState): void {
+    this.runnerSx = this.sx(runner)
+    this.resetTzitzit(this.runnerSx, GROUND_Y - runnerHeight(runner) * JUMP_PX - 58)
+    for (let i = 0; i < 24; i++) {
+      this.update(1 / 60, runner)
+    }
+    this.landT = 0
+    this.takeoffT = 0
+  }
+
   notify(ev: StepEvent): void {
     if (ev.type === 'land') this.landT = 0.2
     else if (ev.type === 'jump') this.takeoffT = 0.18
@@ -545,8 +589,8 @@ export class ShabbatRenderer {
 
     if (this.hills) {
       const y = 418 - this.hills.base.h
-      const warm = Math.sin(clamp(progress * 1.6, 0, 1) * Math.PI) * 0.9
-      const dusk = smoothstep(0.4, 0.95, progress)
+      const warm = Math.sin(clamp(progress * 1.15, 0, 1) * Math.PI) * 0.68
+      const dusk = smoothstep(0.62, 1.0, progress) * 0.72
       tileStrip(ctx, this.hills.base, y, cam * 0.06, bounds, 1)
       tileStrip(ctx, this.hills.warm, y, cam * 0.06, bounds, warm)
       tileStrip(ctx, this.hills.dusk, y, cam * 0.06, bounds, dusk)
@@ -555,19 +599,19 @@ export class ShabbatRenderer {
     const sky = skyAt(progress)
     const haze = ctx.createLinearGradient(0, 350, 0, 470)
     haze.addColorStop(0, css(sky.hor, 0))
-    haze.addColorStop(1, css(sky.hor, 0.55))
+    haze.addColorStop(1, css(sky.hor, 0.5))
     ctx.fillStyle = haze
     ctx.fillRect(bounds.minX, 350, bounds.width, 120)
 
     if (this.homes) {
       const y = 565 - this.homes.base.h
-      const warm = Math.sin(clamp(progress * 1.6, 0, 1) * Math.PI) * 0.8
-      const dusk = smoothstep(0.4, 0.95, progress)
+      const warm = Math.sin(clamp(progress * 1.15, 0, 1) * Math.PI) * 0.65
+      const dusk = smoothstep(0.62, 1.0, progress) * 0.58
       tileStrip(ctx, this.homes.base, y, cam * 0.3, bounds, 1)
       tileStrip(ctx, this.homes.warm, y, cam * 0.3, bounds, warm)
       tileStrip(ctx, this.homes.dusk, y, cam * 0.3, bounds, dusk)
-      // Window glow wash: Shabbat lights come on as dusk falls.
-      drawSpriteGlow(ctx, WORLD_W * 0.5, 430, 620, 'amber', 0.12 * smoothstep(0.35, 0.9, progress))
+      // Warm Shabbat window glow coming on softly toward sundown.
+      drawSpriteGlow(ctx, WORLD_W * 0.5, 430, 620, 'amber', 0.14 * smoothstep(0.45, 1.0, progress))
     }
 
     this.drawWallAndPavement(ctx, bounds, cam, progress)
@@ -585,17 +629,17 @@ export class ShabbatRenderer {
       this.cone = createOffscreenCache(230, 210, paintCone).canvas
     }
     if (images.hills && this.hills?.src !== images.hills) {
-      this.hills = bakeParallax(images.hills, 130, 'rgba(255, 150, 96, 0.34)', 'rgba(60, 50, 122, 0.6)')
+      this.hills = bakeParallax(images.hills, 130, 'rgba(255, 152, 88, 0.34)', 'rgba(130, 68, 108, 0.38)')
     }
     if (images.homes && this.homes?.src !== images.homes) {
-      this.homes = bakeParallax(images.homes, 300, 'rgba(255, 138, 84, 0.26)', 'rgba(32, 38, 104, 0.48)')
+      this.homes = bakeParallax(images.homes, 300, 'rgba(255, 140, 82, 0.28)', 'rgba(116, 62, 100, 0.32)')
     }
   }
 
   private drawSky(ctx: CanvasRenderingContext2D, b: WorldBounds, p: number, time: number): void {
     const sky = skyAt(p)
     const g = ctx.createLinearGradient(0, b.minY, 0, HORIZON_Y)
-    const midStop = clamp((300 - b.minY) / (HORIZON_Y - b.minY), 0.2, 0.9)
+    const midStop = clamp((280 - b.minY) / (HORIZON_Y - b.minY), 0.2, 0.9)
     g.addColorStop(0, css(sky.top))
     g.addColorStop(midStop, css(sky.mid))
     g.addColorStop(1, css(sky.hor))
@@ -604,51 +648,28 @@ export class ShabbatRenderer {
     ctx.fillStyle = css(sky.hor)
     ctx.fillRect(b.minX - 2, HORIZON_Y - 1, b.width + 4, WALL_TOP - HORIZON_Y + 80)
 
-    // Sun.
-    const sunA = 1 - smoothstep(0.42, 0.78, p)
-    if (sunA > 0.01) {
-      const sunX = 930 + p * 160
-      const sunY = 250 + p * 290
-      drawSpriteGlow(ctx, sunX, sunY, 300, 'amber', 0.7 * sunA)
-      drawSpriteGlow(ctx, sunX, sunY, 90, 'white', 0.9 * sunA)
-      drawSunbeams(ctx, sunX - 24, sunY - 18, time, 0.11 * sunA)
-    }
+    // Sunset sun dipping gently toward the western hills at sundown (shkiah).
+    const sunA = 1 - 0.16 * smoothstep(0.84, 1, p)
+    const sunX = 880 + p * 140
+    const sunY = 175 + p * 215
+    drawSpriteGlow(ctx, sunX, sunY, 340, 'amber', 0.68 * sunA)
+    drawSpriteGlow(ctx, sunX, sunY, 96, 'white', 0.92 * sunA)
+    drawSunbeams(ctx, sunX - 24, sunY - 18, time, 0.1 * sunA)
 
-    // Stars.
-    const starA = smoothstep(0.55, 0.95, p)
+    // Delicate early-twilight zenith glints near sundown (never dark night).
+    const starA = smoothstep(0.84, 1, p) * 0.42
     if (starA > 0.01) {
-      ctx.fillStyle = '#fff6d8'
-      const drift = time * 2.5
+      ctx.fillStyle = '#fff8df'
+      const drift = time * 2
       for (const s of this.stars) {
+        if (s.y > 0.34) continue
         const x = b.minX + ((((s.x * b.width + drift) % b.width) + b.width) % b.width)
-        const y = b.minY + s.y * (HORIZON_Y - 120 - b.minY)
+        const y = b.minY + s.y * (HORIZON_Y - 140 - b.minY)
         const tw = 0.55 + 0.45 * Math.sin(time * 2.2 + s.ph)
         ctx.globalAlpha = starA * tw
         ctx.fillRect(x, y, s.s, s.s)
       }
       ctx.globalAlpha = 1
-    }
-
-    // Crescent moon.
-    const moonA = smoothstep(0.55, 0.92, p)
-    if (moonA > 0.01) {
-      const mx = 1010
-      const my = 138 + (1 - moonA) * 40
-      drawSpriteGlow(ctx, mx, my, 120, 'white', 0.5 * moonA)
-      const r = 30
-      const r2 = 25
-      const d = 15
-      const xi = (d * d + r * r - r2 * r2) / (2 * d)
-      const yi = Math.sqrt(Math.max(0, r * r - xi * xi))
-      ctx.save()
-      ctx.globalAlpha = moonA
-      ctx.fillStyle = '#fff4cc'
-      ctx.beginPath()
-      ctx.arc(mx, my, r, Math.atan2(-yi, xi), Math.atan2(yi, xi), true)
-      ctx.arc(mx + d, my, r2, Math.atan2(yi, xi - d), Math.atan2(-yi, xi - d), false)
-      ctx.closePath()
-      ctx.fill()
-      ctx.restore()
     }
   }
 
@@ -706,15 +727,15 @@ export class ShabbatRenderer {
     fall.addColorStop(1, 'rgba(60, 38, 26, 0.28)')
     ctx.fillStyle = fall
     ctx.fillRect(b.minX, GROUND_Y + 20, b.width, Math.max(0, b.maxY - GROUND_Y - 20))
-    // Dusk grade over the foreground.
-    const dusk = smoothstep(0.35, 1, p) * 0.34
+    // Warm sundown glow over the foreground (stays warm golden-rose, never night black).
+    const dusk = smoothstep(0.6, 1, p) * 0.14
     if (dusk > 0.005) {
-      ctx.fillStyle = `rgba(30, 34, 96, ${dusk})`
+      ctx.fillStyle = `rgba(92, 48, 86, ${dusk})`
       ctx.fillRect(b.minX, WALL_TOP - 20, b.width, b.maxY - WALL_TOP + 20)
     }
-    const warm = Math.sin(clamp(p * 1.7, 0, 1) * Math.PI) * 0.12
+    const warm = Math.sin(clamp(p * 1.15, 0, 1) * Math.PI) * 0.14
     if (warm > 0.005) {
-      ctx.fillStyle = `rgba(255, 120, 70, ${warm})`
+      ctx.fillStyle = `rgba(255, 134, 72, ${warm})`
       ctx.fillRect(b.minX, WALL_TOP - 20, b.width, b.maxY - WALL_TOP + 20)
     }
   }
@@ -979,10 +1000,17 @@ export class ShabbatRenderer {
     const footY = GROUND_Y - lift
     const finishedRun = runner.finished && runner.finishTime < DOOR_APPROACH
     const celebrating = runner.finished && !finishedRun
-    const hop = celebrating ? Math.abs(Math.sin(runner.finishTime * 5.5)) * 26 : 0
-    const air = Math.max(this.airBlend, celebrating ? 0.7 : 0)
+    const hop = celebrating ? Math.abs(Math.sin(runner.finishTime * 5.5)) * 24 : 0
+    const air = Math.max(this.airBlend, celebrating ? 0.68 : 0)
 
-    softShadow(ctx, sx - 2, GROUND_Y + 5, 34 * (1 - 0.35 * h), 8, 0.3 * (1 - 0.55 * Math.min(1, (lift + hop) / JUMP_PX)))
+    softShadow(
+      ctx,
+      sx - 2,
+      GROUND_Y + 5,
+      36 * (1 - 0.34 * h),
+      8,
+      0.32 * (1 - 0.56 * Math.min(1, (lift + hop) / JUMP_PX)),
+    )
 
     const phase = finishedRun ? time * 10 : runner.x * 0.52
     const stumbleK = runner.stumbleTimer > 0 ? runner.stumbleTimer / STUMBLE_DURATION : 0
@@ -1001,228 +1029,493 @@ export class ShabbatRenderer {
       scaleX = 1 + 0.1 * k
     }
 
-    const lean = (celebrating ? -0.05 : 0.14) + (air > 0.5 ? 0.05 : 0) - stumbleK * 0.5 * Math.sin(stumbleK * Math.PI * 0.9 + 0.4)
+    const lean =
+      (celebrating ? -0.05 : 0.14) +
+      (air > 0.5 ? 0.05 : 0) -
+      stumbleK * 0.45 * Math.sin(stumbleK * Math.PI * 0.9 + 0.4)
     const bounce = air > 0.5 || celebrating ? 0 : Math.abs(Math.sin(phase)) * 3.5
+
+    const ink = '#462d1e'
+    const taperPoly = (
+      x1: number,
+      y1: number,
+      r1: number,
+      x2: number,
+      y2: number,
+      r2: number,
+      fill: string | CanvasGradient,
+      strokeW = 1.6,
+    ): void => {
+      const dx = x2 - x1
+      const dy = y2 - y1
+      const len = Math.hypot(dx, dy) || 1
+      const nx = -dy / len
+      const ny = dx / len
+      ctx.beginPath()
+      ctx.moveTo(x1 + nx * r1, y1 + ny * r1)
+      ctx.lineTo(x2 + nx * r2, y2 + ny * r2)
+      ctx.arc(x2, y2, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx), true)
+      ctx.lineTo(x1 - nx * r1, y1 - ny * r1)
+      ctx.arc(x1, y1, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx), true)
+      ctx.closePath()
+      ctx.fillStyle = fill
+      ctx.fill()
+      ctx.strokeStyle = ink
+      ctx.lineWidth = strokeW
+      ctx.stroke()
+    }
 
     ctx.save()
     ctx.translate(sx, footY - hop)
     ctx.scale(scaleX, scaleY)
 
-    const hipY = -62 - bounce
-    const legLen1 = 31
-    const legLen2 = 31
+    const hipY = -61 - bounce
+    const legLen1 = 29
+    const legLen2 = 29
 
     const legPose = (psi: number, airFront: boolean): { t: number; s: number } => {
-      const runT = 0.9 * Math.sin(psi)
-      const runS = runT - (0.25 + 0.95 * Math.max(0, Math.cos(psi)))
+      const runT = 0.88 * Math.sin(psi)
+      const runS = runT - (0.24 + 0.92 * Math.max(0, Math.cos(psi)))
       const idleT = 0.05 * Math.sin(psi)
-      const idleS = idleT
       const baseT = celebrating ? idleT : runT
-      const baseS = celebrating ? idleS : runS
-      const airT = airFront ? 1.05 : -0.55
-      const airS = airFront ? -0.25 : -1.85
+      const baseS = celebrating ? idleT : runS
+      const airT = airFront ? 1.05 : -0.58
+      const airS = airFront ? -0.22 : -1.85
       return { t: lerp(baseT, airT, air), s: lerp(baseS, airS, air) }
     }
-    const drawLeg = (pose: { t: number; s: number }, color: string): void => {
-      const kx = Math.sin(pose.t) * legLen1
+
+    const drawLeg = (pose: { t: number; s: number }, isFront: boolean): void => {
+      const hx = isFront ? 2 : -3
+      const kx = hx + Math.sin(pose.t) * legLen1
       const ky = hipY + Math.cos(pose.t) * legLen1
       const fx = kx + Math.sin(pose.s) * legLen2
       const fy = ky + Math.cos(pose.s) * legLen2
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
-      ctx.strokeStyle = INK_DARK
-      ctx.lineWidth = 15
+
+      const pantsGrad = ctx.createLinearGradient(hx - 10, hipY, fx + 10, fy)
+      pantsGrad.addColorStop(0, isFront ? '#2e417b' : '#1b264d')
+      pantsGrad.addColorStop(1, isFront ? '#1f2e59' : '#151e3d')
+
+      // Seamless continuous sculpted trousers (no overlapping knee/hip capsule seams)
+      const cx2 = fx
+      const cy2 = fy - 4
+      const tdx = kx - hx
+      const tdy = ky - hipY
+      const tlen = Math.hypot(tdx, tdy) || 1
+      const tnx = -tdy / tlen
+      const tny = tdx / tlen
+      const sdx = cx2 - kx
+      const sdy = cy2 - ky
+      const slen = Math.hypot(sdx, sdy) || 1
+      const snx = -sdy / slen
+      const sny = sdx / slen
+      const mx = (tnx + snx) * 0.5
+      const my = (tny + sny) * 0.5
+      const mlen = Math.hypot(mx, my) || 1
+      const knx = mx / mlen
+      const kny = my / mlen
+
+      const rHip = 9.4
+      const rKnee = 7.6
+      const rAnkle = 6.3
+
       ctx.beginPath()
-      ctx.moveTo(0, hipY)
-      ctx.lineTo(kx, ky)
-      ctx.lineTo(fx, fy)
+      ctx.moveTo(hx - tnx * rHip, hipY - tny * rHip)
+      ctx.quadraticCurveTo(hx, hipY - 7, hx + tnx * rHip, hipY + tny * rHip)
+      ctx.quadraticCurveTo(
+        (hx + kx) * 0.5 + tnx * 8.5,
+        (hipY + ky) * 0.5 + tny * 8.5,
+        kx + knx * rKnee,
+        ky + kny * rKnee,
+      )
+      ctx.quadraticCurveTo(
+        (kx + cx2) * 0.5 + snx * 7,
+        (ky + cy2) * 0.5 + sny * 7,
+        cx2 + snx * rAnkle,
+        cy2 + sny * rAnkle,
+      )
+      ctx.lineTo(cx2 - snx * rAnkle, cy2 - sny * rAnkle)
+      ctx.quadraticCurveTo(
+        (kx + cx2) * 0.5 - snx * 6.8,
+        (ky + cy2) * 0.5 - sny * 6.8,
+        kx - knx * (rKnee * 0.92),
+        ky - kny * (rKnee * 0.92),
+      )
+      ctx.quadraticCurveTo(
+        (hx + kx) * 0.5 - tnx * 8.2,
+        (hipY + ky) * 0.5 - tny * 8.2,
+        hx - tnx * rHip,
+        hipY - tny * rHip,
+      )
+      ctx.closePath()
+      ctx.fillStyle = pantsGrad
+      ctx.fill()
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 1.55
       ctx.stroke()
-      ctx.strokeStyle = color
-      ctx.lineWidth = 11
-      ctx.stroke()
-      // Shoe.
-      ctx.fillStyle = '#2a1c18'
-      ctx.strokeStyle = INK_DARK
-      ctx.lineWidth = 1.5
+
+      // Subtle sunset thigh highlight & knee fold crease
+      if (isFront) {
+        ctx.strokeStyle = 'rgba(255, 224, 178, 0.34)'
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.moveTo(hx + tnx * 6 + tdx * 0.18, hipY + tny * 6 + tdy * 0.18)
+        ctx.lineTo(kx + knx * 5, ky + kny * 5)
+        ctx.stroke()
+      }
+      ctx.strokeStyle = 'rgba(18, 24, 52, 0.42)'
+      ctx.lineWidth = 1.15
       ctx.beginPath()
-      ctx.ellipse(fx + 6, fy + 1, 11, 6, pose.s * -0.4, 0, Math.PI * 2)
+      ctx.moveTo(kx - knx * (rKnee * 0.72), ky - kny * (rKnee * 0.72))
+      ctx.lineTo(kx - knx * 1.5, ky - kny * 1.5)
+      ctx.stroke()
+
+      // Ivory sock cuff at ankle
+      ctx.fillStyle = '#f8f2e4'
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 1.2
+      roundRectPath(ctx, fx - 4.2, fy - 6.5, 8.6, 7.5, 3)
       ctx.fill()
       ctx.stroke()
+
+      // Sculpted chestnut leather Shabbat shoe
+      ctx.save()
+      ctx.translate(fx + 3.5, fy + 0.8)
+      ctx.rotate(pose.s * -0.32)
+      // Sole
+      ctx.fillStyle = '#2d1c13'
+      roundRectPath(ctx, -9, 2.5, 22, 4.2, 2)
+      ctx.fill()
+      // Vamp body
+      const shoeG = ctx.createLinearGradient(0, -6, 0, 4)
+      shoeG.addColorStop(0, isFront ? '#7e4d31' : '#5e3823')
+      shoeG.addColorStop(1, isFront ? '#54301d' : '#3e2315')
+      ctx.fillStyle = shoeG
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 1.45
+      ctx.beginPath()
+      ctx.moveTo(-8.5, 3)
+      ctx.lineTo(-8.5, -3)
+      ctx.quadraticCurveTo(-2, -6.5, 5, -4.5)
+      ctx.quadraticCurveTo(13, -3.5, 13.5, 1.5)
+      ctx.quadraticCurveTo(13.5, 3.5, 10, 3.5)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      // Subtle toe shine
+      ctx.fillStyle = 'rgba(255, 232, 200, 0.28)'
+      ctx.beginPath()
+      ctx.ellipse(7.5, -1, 3.2, 1.3, 0.2, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
     }
+
     const backLeg = legPose(phase + Math.PI, false)
     const frontLeg = legPose(phase, true)
-    drawLeg(backLeg, '#16203d')
+    drawLeg(backLeg, false)
 
     const armPose = (psi: number, front: boolean): { a: number; f: number } => {
-      const swing = -0.95 * Math.sin(psi)
+      const swing = -0.82 * Math.sin(psi)
       const runA = swing
-      const runF = swing + 1.15
-      let a = celebrating ? 2.9 + 0.14 * Math.sin(time * 9 + (front ? 0 : 1.4)) : runA
-      let f = celebrating ? a + 0.1 : runF
-      const jumpA = front ? 2.5 : 2.2
+      const runF = swing + 1.05
+      let a = celebrating ? 2.65 + 0.14 * Math.sin(time * 9 + (front ? 0 : 1.4)) : runA
+      let f = celebrating ? a + 0.15 : runF
+      const jumpA = front ? 1.42 : -0.78
+      const jumpF = front ? 2.24 : 0.36
       a = lerp(a, jumpA, celebrating ? 0 : air)
-      f = lerp(f, jumpA + 0.25, celebrating ? 0 : air)
+      f = lerp(f, jumpF, celebrating ? 0 : air)
       if (stumbleK > 0) {
         const fl = Math.sin(time * 20 + (front ? 0 : 2))
-        a = lerp(a, 1.7 + fl * 0.6, stumbleK)
-        f = lerp(f, 1.9 + fl * 0.6, stumbleK)
+        a = lerp(a, 1.3 + fl * 0.55, stumbleK)
+        f = lerp(f, 1.8 + fl * 0.55, stumbleK)
       }
       return { a, f }
     }
 
-    // Torso (rotates around hips).
+    // Torso (rotates softly from hips).
     ctx.save()
     ctx.translate(0, hipY)
     ctx.rotate(lean)
+
     const drawArm = (pose: { a: number; f: number }, tone: 'back' | 'front'): void => {
-      const sxo = 2
-      const syo = -42
-      const ex = sxo + Math.sin(pose.a) * 22
-      const ey = syo + Math.cos(pose.a) * 22
-      const hx = ex + Math.sin(pose.f) * 20
-      const hy = ey + Math.cos(pose.f) * 20
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      ctx.strokeStyle = INK_DARK
-      ctx.lineWidth = 12
-      ctx.beginPath()
-      ctx.moveTo(sxo, syo)
-      ctx.lineTo(ex, ey)
+      const sxo = tone === 'front' ? 2 : 5
+      const syo = -41
+      const ex = sxo + Math.sin(pose.a) * 20
+      const ey = syo + Math.cos(pose.a) * 20
+      const hx = ex + Math.sin(pose.f) * 18
+      const hy = ey + Math.cos(pose.f) * 18
+      const skin = tone === 'back' ? '#dfa87c' : '#f5c69d'
+
+      // Rolled white cotton sleeve + shaded forearm
+      taperPoly(sxo, syo, 6.4, ex, ey, 5.2, tone === 'back' ? '#e5decb' : '#fffdf6', 1.45)
+      taperPoly(ex, ey, 4.4, hx, hy, 3.5, skin, 1.4)
+
+      // Crisp folded shirt sleeve band perpendicular to upper arm
+      ctx.save()
+      ctx.translate(ex, ey)
+      ctx.rotate(-pose.a)
+      ctx.fillStyle = tone === 'back' ? '#dcd3bd' : '#f5edda'
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 1.15
+      roundRectPath(ctx, -6, -2.6, 12, 4.6, 2)
+      ctx.fill()
       ctx.stroke()
-      ctx.lineWidth = 10
+      ctx.restore()
+
+      // Soft rounded hand with thumb hint
+      ctx.fillStyle = skin
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 1.4
       ctx.beginPath()
-      ctx.moveTo(ex, ey)
-      ctx.lineTo(hx, hy)
-      ctx.stroke()
-      ctx.strokeStyle = tone === 'back' ? '#e4e0d4' : '#fffaf0'
-      ctx.lineWidth = 8.5
-      ctx.beginPath()
-      ctx.moveTo(sxo, syo)
-      ctx.lineTo(ex, ey)
-      ctx.stroke()
-      ctx.strokeStyle = tone === 'back' ? '#d9a67c' : '#efbd92'
-      ctx.lineWidth = 6.5
-      ctx.beginPath()
-      ctx.moveTo(ex, ey)
-      ctx.lineTo(hx, hy)
-      ctx.stroke()
-      ctx.fillStyle = tone === 'back' ? '#d9a67c' : '#efbd92'
-      ctx.strokeStyle = INK_DARK
-      ctx.lineWidth = 1.5
-      ctx.beginPath()
-      ctx.arc(hx, hy, 5.2, 0, Math.PI * 2)
+      ctx.ellipse(hx, hy, 5.1, 4.1, -pose.f * 0.5, 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
     }
+
     drawArm(armPose(phase, false), 'back')
 
-    // Shirt.
-    ctx.fillStyle = '#fffaf0'
-    ctx.strokeStyle = INK_DARK
-    ctx.lineWidth = 2
+    // Soft shirt shadow + sculpted Shabbat button shirt
+    const shirtG = ctx.createLinearGradient(-14, -48, 16, 4)
+    shirtG.addColorStop(0, '#ebe0ca')
+    shirtG.addColorStop(0.55, '#fffcf2')
+    shirtG.addColorStop(1, '#fff6df')
+    ctx.fillStyle = shirtG
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.65
     ctx.beginPath()
-    ctx.moveTo(-13, 6)
-    ctx.quadraticCurveTo(-16, -22, -12, -44)
-    ctx.quadraticCurveTo(0, -52, 14, -44)
-    ctx.quadraticCurveTo(17, -20, 14, 6)
+    ctx.moveTo(-13, 5)
+    ctx.quadraticCurveTo(-15.5, -18, -11, -43)
+    ctx.quadraticCurveTo(-2, -51, 13, -43)
+    ctx.quadraticCurveTo(16.5, -20, 14, 5)
+    ctx.quadraticCurveTo(0, 7, -13, 5)
     ctx.closePath()
     ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = 'rgba(160, 170, 210, 0.28)'
-    ctx.beginPath()
-    ctx.moveTo(-13, 6)
-    ctx.quadraticCurveTo(-16, -22, -12, -44)
-    ctx.lineTo(-4, -44)
-    ctx.quadraticCurveTo(-8, -20, -6, 6)
-    ctx.closePath()
-    ctx.fill()
-    // Collar & waistband of the navy trousers.
-    ctx.fillStyle = '#23305a'
-    roundRectPath(ctx, -14, 0, 29, 12, 4)
-    ctx.fill()
-    ctx.stroke()
-    ctx.strokeStyle = INK_DARK
-    ctx.lineWidth = 1.6
-    ctx.beginPath()
-    ctx.moveTo(2, -46)
-    ctx.lineTo(8, -40)
     ctx.stroke()
 
-    // Head.
-    const kipLift = this.landT > 0 ? (this.landT / 0.2) * 5 : 0
-    const apex = Math.sin(jp * Math.PI)
-    const kipBob = -kipLift - apex * 2.5 + Math.sin(phase * 2) * (air > 0.5 ? 0 : 1.2)
-    const hdx = 5
-    const hdy = -68
-    ctx.fillStyle = '#f2c59c'
-    ctx.strokeStyle = INK_DARK
-    ctx.lineWidth = 2
+    // Shirt collar & subtle button placket
+    ctx.strokeStyle = 'rgba(130, 102, 74, 0.55)'
+    ctx.lineWidth = 1.2
     ctx.beginPath()
-    ctx.arc(hdx, hdy, 19, 0, Math.PI * 2)
-    ctx.fill()
+    ctx.moveTo(4, -44)
+    ctx.lineTo(4, -4)
     ctx.stroke()
-    // Hair at the back.
-    ctx.fillStyle = '#4a2c1c'
-    ctx.beginPath()
-    ctx.arc(hdx, hdy, 19.5, Math.PI * 0.72, Math.PI * 1.55)
-    ctx.quadraticCurveTo(hdx - 6, hdy - 6, hdx - 16, hdy + 6)
-    ctx.closePath()
-    ctx.fill()
-    // Ear, eye, smile, cheek.
-    ctx.fillStyle = '#e8b088'
-    ctx.beginPath()
-    ctx.ellipse(hdx - 4, hdy + 2, 3.4, 4.6, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = INK_DARK
-    ctx.beginPath()
-    ctx.ellipse(hdx + 9, hdy - 1, 2.2, stumbleK > 0 ? 1 : 3.1, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = 'rgba(244, 128, 120, 0.55)'
-    ctx.beginPath()
-    ctx.arc(hdx + 11, hdy + 6, 3.6, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = INK_DARK
-    ctx.lineWidth = 1.8
-    ctx.beginPath()
-    if (stumbleK > 0) {
-      ctx.ellipse(hdx + 11, hdy + 11, 2.6, 2.2, 0, 0, Math.PI * 2)
-    } else {
-      ctx.arc(hdx + 9, hdy + 8, 5, 0.15 * Math.PI, 0.75 * Math.PI)
+    ctx.fillStyle = '#e8dcc0'
+    for (const by of [-34, -22, -11]) {
+      ctx.beginPath()
+      ctx.arc(4, by, 1.35, 0, Math.PI * 2)
+      ctx.fill()
     }
-    ctx.stroke()
-    // Velvet kippah with a gold rim.
-    ctx.save()
-    ctx.translate(hdx + 1, hdy - 15 + kipBob)
-    ctx.rotate(-0.12)
-    ctx.fillStyle = '#3b3f9e'
-    ctx.strokeStyle = INK_DARK
-    ctx.lineWidth = 1.8
+    // Folded collar wing
+    ctx.fillStyle = '#fffdf7'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.3
     ctx.beginPath()
-    ctx.ellipse(0, 0, 13, 8, 0, Math.PI, 0)
+    ctx.moveTo(-3, -47)
+    ctx.lineTo(8, -46)
+    ctx.lineTo(1, -39)
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
-    ctx.strokeStyle = '#e8bb48'
+
+    // Waistband + subtle buckle
+    ctx.fillStyle = '#243463'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.5
+    roundRectPath(ctx, -13.5, 0, 28, 10.5, 4)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#e5b84b'
+    roundRectPath(ctx, 5, 2.2, 5.5, 5.8, 1.5)
+    ctx.fill()
+
+    // Neck connecting smoothly to jaw
+    ctx.fillStyle = '#ebb68c'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.4
+    roundRectPath(ctx, -2, -56, 10, 12, 4)
+    ctx.fill()
+    ctx.stroke()
+
+    // Head (sculpted storybook child side-profile, facing right).
+    const kipLift = this.landT > 0 ? (this.landT / 0.2) * 4 : 0
+    const apex = Math.sin(jp * Math.PI)
+    const kipBob = -kipLift - apex * 2.2 + Math.sin(phase * 2) * (air > 0.5 ? 0 : 1)
+    const hdx = 3.5
+    const hdy = -68
+
+    // Chestnut nape & back curls behind head
+    ctx.fillStyle = '#5d3621'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(hdx - 15, hdy + 8)
+    ctx.quadraticCurveTo(hdx - 23, hdy + 1, hdx - 18, hdy - 10)
+    ctx.quadraticCurveTo(hdx - 13, hdy - 21, hdx + 2, hdy - 20)
+    ctx.lineTo(hdx + 2, hdy + 12)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Profile contour: forehead -> button nose -> smiling lips -> chin -> jaw
+    const faceG = ctx.createRadialGradient(hdx + 8, hdy - 3, 3, hdx + 2, hdy, 23)
+    faceG.addColorStop(0, '#fde0c2')
+    faceG.addColorStop(0.75, '#f4c69c')
+    faceG.addColorStop(1, '#e6ae7e')
+    ctx.fillStyle = faceG
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.65
+    ctx.beginPath()
+    ctx.moveTo(hdx - 11, hdy - 13)
+    ctx.bezierCurveTo(hdx - 2, hdy - 22, hdx + 15, hdy - 18, hdx + 16.5, hdy - 5)
+    // Cute child button nose
+    ctx.quadraticCurveTo(hdx + 21.5, hdy - 1.5, hdx + 17.2, hdy + 2.5)
+    // Gentle cheek & chin
+    ctx.bezierCurveTo(hdx + 17.8, hdy + 9, hdx + 13.5, hdy + 16.5, hdx + 3, hdy + 17.5)
+    ctx.quadraticCurveTo(hdx - 12, hdy + 17, hdx - 14.5, hdy + 3)
+    ctx.quadraticCurveTo(hdx - 15, hdy - 7, hdx - 11, hdy - 13)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Rosy cheek glow
+    ctx.fillStyle = 'rgba(244, 118, 108, 0.36)'
+    ctx.beginPath()
+    ctx.ellipse(hdx + 8.5, hdy + 5, 4.4, 3, 0.1, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Detailed ear
+    ctx.fillStyle = '#f0ba8d'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.35
+    ctx.beginPath()
+    ctx.ellipse(hdx - 4.5, hdy + 2.5, 3.6, 5, -0.15, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(hdx - 4.5, hdy + 2.5, 1.7, 0.4, Math.PI * 1.4)
+    ctx.stroke()
+
+    // Expressive eyebrow & almond eye with crisp white catchlight
+    ctx.strokeStyle = '#4e2b18'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(hdx + 6.5, hdy - 8.5)
+    ctx.quadraticCurveTo(hdx + 10.5, hdy - 10.8, hdx + 14.2, hdy - 8.2)
+    ctx.stroke()
+
+    if (stumbleK > 0) {
+      // Surprised wince + mouth
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 1.7
+      ctx.beginPath()
+      ctx.moveTo(hdx + 8, hdy - 4.5)
+      ctx.lineTo(hdx + 12.5, hdy - 2.2)
+      ctx.lineTo(hdx + 8, hdy + 0.2)
+      ctx.stroke()
+      ctx.fillStyle = '#b95a4a'
+      ctx.beginPath()
+      ctx.ellipse(hdx + 12.5, hdy + 9.5, 2.3, 2.5, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    } else {
+      ctx.fillStyle = '#2d190f'
+      ctx.beginPath()
+      ctx.ellipse(hdx + 10.2, hdy - 2.2, 2.3, 3.1, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(hdx + 11, hdy - 3.3, 0.95, 0, Math.PI * 2)
+      ctx.fill()
+      // Cheerful smile
+      ctx.strokeStyle = '#7e3c28'
+      ctx.lineWidth = 1.65
+      ctx.beginPath()
+      ctx.moveTo(hdx + 10.5, hdy + 8)
+      ctx.quadraticCurveTo(hdx + 14, hdy + 10.5, hdx + 15.8, hdy + 6.8)
+      ctx.stroke()
+    }
+
+    // Layered chestnut hair crown + nape + swooping bangs (no gap behind ear)
+    const hairG = ctx.createLinearGradient(hdx - 16, hdy - 22, hdx + 16, hdy - 4)
+    hairG.addColorStop(0, '#5a3420')
+    hairG.addColorStop(0.6, '#75462b')
+    hairG.addColorStop(1, '#4b2a19')
+    ctx.fillStyle = hairG
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(hdx - 11.5, hdy + 13)
+    ctx.quadraticCurveTo(hdx - 18.5, hdy + 6, hdx - 17, hdy - 6)
+    ctx.quadraticCurveTo(hdx - 16.5, hdy - 19, hdx - 1, hdy - 21)
+    ctx.quadraticCurveTo(hdx + 13, hdy - 21, hdx + 17.5, hdy - 10)
+    ctx.quadraticCurveTo(hdx + 13, hdy - 8, hdx + 8, hdy - 11.5)
+    ctx.quadraticCurveTo(hdx + 4, hdy - 7.5, hdx - 0.5, hdy - 11.5)
+    ctx.quadraticCurveTo(hdx - 4, hdy - 6, hdx - 6.5, hdy - 2)
+    ctx.quadraticCurveTo(hdx - 9, hdy + 4, hdx - 11.5, hdy + 13)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Warm sunset highlight lock on bangs
+    ctx.strokeStyle = 'rgba(232, 168, 100, 0.48)'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.moveTo(hdx + 1, hdy - 16)
+    ctx.quadraticCurveTo(hdx + 8, hdy - 16.5, hdx + 13, hdy - 12.5)
+    ctx.stroke()
+
+    // Charming curling sidelock (payah) tucked gently in front of the ear
+    const payahSway = Math.sin(time * 10 + phase * 0.5) * 1.0
+    ctx.strokeStyle = '#5d3621'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.moveTo(hdx - 0.5, hdy - 5)
+    ctx.bezierCurveTo(
+      hdx + 1,
+      hdy + 3,
+      hdx + 2.5 + payahSway,
+      hdy + 9.5,
+      hdx - 1 + payahSway,
+      hdy + 12,
+    )
+    ctx.stroke()
+
+    // Royal-blue velvet kippah with stitched gold rim hugging crown
+    ctx.save()
+    ctx.translate(hdx - 1.5, hdy - 17.5 + kipBob)
+    ctx.rotate(-0.2)
+    const kipG = ctx.createLinearGradient(0, -8, 0, 2)
+    kipG.addColorStop(0, '#505bc9')
+    kipG.addColorStop(1, '#29328a')
+    ctx.fillStyle = kipG
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1.55
+    ctx.beginPath()
+    ctx.ellipse(0, 0, 12.5, 7.6, 0, Math.PI, 0)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.strokeStyle = '#ebbf4d'
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.moveTo(-12.5, -0.5)
-    ctx.lineTo(12.5, -0.5)
+    ctx.moveTo(-11.8, -0.4)
+    ctx.lineTo(11.8, -0.4)
     ctx.stroke()
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)'
     ctx.beginPath()
-    ctx.ellipse(-3, -4.5, 4, 1.8, -0.3, 0, Math.PI * 2)
+    ctx.ellipse(-3, -4.4, 4, 1.5, -0.25, 0, Math.PI * 2)
     ctx.fill()
     ctx.restore()
 
     drawArm(armPose(phase + Math.PI, true), 'front')
     ctx.restore()
 
-    drawLeg(frontLeg, '#23305a')
+    drawLeg(frontLeg, true)
 
-    // Stars wobbling round the head after a bump.
+    // Stars wobbling gently after a stumble.
     if (stumbleK > 0) {
-      const hy = hipY - 68 - 24
+      const hy = hipY - 68 - 25
       for (let i = 0; i < 3; i++) {
         const a = time * 7 + (i * Math.PI * 2) / 3
         sparkle(ctx, 8 + Math.cos(a) * 26, hy + Math.sin(a) * 7, 6, '#ffe27a', stumbleK)
@@ -1230,7 +1523,7 @@ export class ShabbatRenderer {
     }
     ctx.restore()
 
-    // Tzitzit, trailing in screen space.
+    // Silk tzitzit trailing from shirt hem with tiny knot accents.
     ctx.save()
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
@@ -1239,12 +1532,19 @@ export class ShabbatRenderer {
       ctx.beginPath()
       ctx.moveTo(chain[0].x, chain[0].y)
       for (let i = 1; i < chain.length; i++) ctx.lineTo(chain[i].x, chain[i].y)
-      ctx.strokeStyle = 'rgba(56, 36, 25, 0.55)'
-      ctx.lineWidth = 3.4
+      ctx.strokeStyle = 'rgba(70, 45, 30, 0.55)'
+      ctx.lineWidth = 3.2
       ctx.stroke()
-      ctx.strokeStyle = s === 0 ? '#fffdf4' : '#e8ecff'
+      ctx.strokeStyle = s === 0 ? '#fffdf6' : '#f1ecdc'
       ctx.lineWidth = 1.8
       ctx.stroke()
+      const tip = chain[chain.length - 1]
+      const mid = chain[Math.floor(chain.length * 0.55)]
+      ctx.fillStyle = '#fff9ea'
+      ctx.beginPath()
+      ctx.arc(mid.x, mid.y, 1.6, 0, Math.PI * 2)
+      ctx.arc(tip.x, tip.y, 1.7, 0, Math.PI * 2)
+      ctx.fill()
     }
     ctx.restore()
   }

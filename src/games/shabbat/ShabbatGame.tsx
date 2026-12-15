@@ -27,7 +27,6 @@ import {
 import { createCourse, createInitialRunner, jumpRunner, stepRunner } from './engine'
 import {
   REWARD_IDS,
-  TRACK_LENGTH,
   type CourseFeature,
   type RewardId,
   type RunnerState,
@@ -35,7 +34,6 @@ import {
 } from './model'
 
 const SWIPE_UP_PX = 26
-const TWILIGHT_THRESHOLD = 0.62
 const INITIAL_STATUS = 'Run to shul. Tap, click, or press Space to jump.'
 const EMPTY_COLLECT_COUNTS: Record<RewardId, number> = {
   challah: 0,
@@ -56,7 +54,6 @@ export function ShabbatGame() {
   imagesRef.current = images
 
   const [muted, setMutedState] = useState(() => isSoundMuted())
-  const [darkTone, setDarkTone] = useState(false)
   const [finished, setFinished] = useState(false)
   const [collectCounts, setCollectCounts] = useState<Record<RewardId, number>>(EMPTY_COLLECT_COUNTS)
   const [statusMessage, setStatusMessage] = useState(INITIAL_STATUS)
@@ -67,7 +64,6 @@ export function ShabbatGame() {
   const rendererRef = useRef<ShabbatRenderer | null>(null)
   const particlesRef = useRef<ParticlePool | null>(null)
   const shakeRef = useRef<CameraShake | null>(null)
-  const darkToneRef = useRef(false)
 
   if (!rendererRef.current) rendererRef.current = new ShabbatRenderer()
   if (!particlesRef.current) particlesRef.current = new ParticlePool(260)
@@ -260,8 +256,6 @@ export function ShabbatGame() {
     rendererRef.current?.reset()
     particlesRef.current?.clear()
     shakeRef.current?.reset()
-    darkToneRef.current = false
-    setDarkTone(false)
     setFinished(false)
     setCollectCounts(EMPTY_COLLECT_COUNTS)
     setStatusMessage(INITIAL_STATUS)
@@ -340,12 +334,6 @@ export function ShabbatGame() {
         handleStepEvent(events[i])
       }
 
-      const progress = runner.x / TRACK_LENGTH
-      if (!darkToneRef.current && progress >= TWILIGHT_THRESHOLD) {
-        darkToneRef.current = true
-        setDarkTone(true)
-      }
-
       if (runner.finished && runner.finishTime > 1.0 && !vp.reducedMotion && Math.random() < dt * 7) {
         particles.spawn({
           kind: 'firefly',
@@ -398,7 +386,7 @@ export function ShabbatGame() {
     }
   }, [getCachedRect, handleStepEvent, triggerJump, viewportRef])
 
-  const hudTone = darkTone ? 'dark' : 'light'
+  const hudTone = 'light' as const
   const uniqueCount = REWARD_IDS.reduce((n, id) => n + (collectCounts[id] > 0 ? 1 : 0), 0)
 
   const rewardSlots = (
@@ -407,13 +395,9 @@ export function ShabbatGame() {
       aria-label={`${uniqueCount} of ${REWARD_IDS.length} Shabbat items collected`}
       className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 transition-colors duration-300"
       style={{
-        background: darkTone ? 'rgba(24, 20, 32, 0.72)' : 'rgba(255, 250, 238, 0.88)',
-        border: darkTone
-          ? '1.5px solid rgba(255, 228, 178, 0.36)'
-          : '1.5px solid rgba(255, 255, 255, 0.85)',
-        boxShadow: darkTone
-          ? '0 6px 18px rgba(0, 0, 0, 0.4)'
-          : '0 6px 18px rgba(32, 24, 16, 0.2)',
+        background: 'rgba(255, 250, 238, 0.88)',
+        border: '1.5px solid rgba(255, 255, 255, 0.85)',
+        boxShadow: '0 6px 18px rgba(32, 24, 16, 0.2)',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
       }}
@@ -441,7 +425,7 @@ export function ShabbatGame() {
               draggable={false}
               className="h-6 w-6 object-contain transition-all duration-300"
               style={{
-                opacity: collected ? 1 : darkTone ? 0.25 : 0.32,
+                opacity: collected ? 1 : 0.32,
                 transform: collected ? 'scale(1.06)' : 'scale(0.86)',
               }}
             />
