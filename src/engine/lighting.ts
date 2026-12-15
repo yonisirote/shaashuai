@@ -197,7 +197,13 @@ export function drawSunbeams(
     const [angOff, spread, len] = rays[i]
     const pulse = 0.72 + 0.28 * Math.sin(time * 0.7 + i * 1.9)
     const baseAngle = Math.PI * 0.42 + angOff
-    ctx.fillStyle = `rgba(${color}, ${alpha * pulse})`
+    const tipX = originX + Math.cos(baseAngle) * len
+    const tipY = originY + Math.sin(baseAngle) * len
+    const rayGrad = ctx.createLinearGradient(originX, originY, tipX, tipY)
+    rayGrad.addColorStop(0, `rgba(${color}, ${alpha * pulse * 1.1})`)
+    rayGrad.addColorStop(0.55, `rgba(${color}, ${alpha * pulse * 0.48})`)
+    rayGrad.addColorStop(1, `rgba(${color}, 0)`)
+    ctx.fillStyle = rayGrad
     ctx.beginPath()
     ctx.moveTo(originX, originY)
     ctx.lineTo(

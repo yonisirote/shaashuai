@@ -83,11 +83,103 @@ export interface DrawBackdropOptions {
   bottomWash?: string
 }
 
+interface EdgePalette {
+  topStops: string[]
+  topDeep: string
+  botStops: string[]
+  botDeep: string
+  leftAvg: string
+  rightAvg: string
+}
+
+const edgePaletteCache = new WeakMap<HTMLImageElement, EdgePalette>()
+let sampleCanvas: HTMLCanvasElement | null = null
+let sampleCtx: CanvasRenderingContext2D | null = null
+
+function rgbStr(r: number, g: number, b: number, darken = 1): string {
+  return `rgb(${Math.round(r * darken)}, ${Math.round(g * darken)}, ${Math.round(b * darken)})`
+}
+
+function getEdgePalette(img: HTMLImageElement, sx: number, sy: number, sw: number, sh: number): EdgePalette {
+  const cached = edgePaletteCache.get(img)
+  if (cached) return cached
+
+  const fallback: EdgePalette = {
+    topStops: ['#79a6c8', '#79a6c8', '#79a6c8', '#79a6c8', '#79a6c8'],
+    topDeep: '#5882a6',
+    botStops: ['#4b5e36', '#4b5e36', '#4b5e36', '#4b5e36', '#4b5e36'],
+    botDeep: '#334224',
+    leftAvg: '#687e5c',
+    rightAvg: '#687e5c',
+  }
+
+  if (typeof document === 'undefined') return fallback
+  if (!sampleCanvas) {
+    sampleCanvas = document.createElement('canvas')
+    sampleCanvas.width = 25
+    sampleCanvas.height = 16
+    sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true })
+  }
+  if (!sampleCtx) return fallback
+
+  sampleCtx.clearRect(0, 0, 25, 16)
+  sampleCtx.drawImage(img, sx, sy, sw, sh, 0, 0, 25, 16)
+  const { data } = sampleCtx.getImageData(0, 0, 25, 16)
+
+  const pxAt = (cx: number, cy: number): [number, number, number] => {
+    const idx = (cy * 25 + cx) * 4
+    return [data[idx], data[idx + 1], data[idx + 2]]
+  }
+
+  const cols = [2, 7, 12, 17, 22]
+  const topStops: string[] = []
+  const botStops: string[] = []
+  let tr = 0, tg = 0, tb = 0
+  let br = 0, bg = 0, bb = 0
+  for (const cx of cols) {
+    const [r0, g0, b0] = pxAt(cx, 0)
+    const [r1, g1, b1] = pxAt(cx, 1)
+    const mr = (r0 + r1) * 0.5
+    const mg = (g0 + g1) * 0.5
+    const mb = (b0 + b1) * 0.5
+    topStops.push(rgbStr(mr, mg, mb))
+    tr += mr; tg += mg; tb += mb
+
+    const [r2, g2, b2] = pxAt(cx, 14)
+    const [r3, g3, b3] = pxAt(cx, 15)
+    const mbr = (r2 + r3) * 0.5
+    const mbg = (g2 + g3) * 0.5
+    const mbb = (b2 + b3) * 0.5
+    botStops.push(rgbStr(mbr, mbg, mbb))
+    br += mbr; bg += mbg; bb += mbb
+  }
+
+  const avgCol = (cx: number): string => {
+    let r = 0, g = 0, b = 0
+    for (let cy = 2; cy < 14; cy++) {
+      const [cr, cg, cb] = pxAt(cx, cy)
+      r += cr; g += cg; b += cb
+    }
+    return rgbStr(r / 12, g / 12, b / 12)
+  }
+
+  const palette: EdgePalette = {
+    topStops,
+    topDeep: rgbStr(tr / 5, tg / 5, tb / 5, 0.72),
+    botStops,
+    botDeep: rgbStr(br / 5, bg / 5, bb / 5, 0.68),
+    leftAvg: avgCol(0),
+    rightAvg: avgCol(24),
+  }
+  edgePaletteCache.set(img, palette)
+  return palette
+}
+
 /**
- * Draw a 16:10 storybook illustration locked 1:1 to the logical `1200×760`
+ * Draw a 16:9 storybook illustration locked 1:1 to the logical `1280×720`
  * playfield so interactive hotspots align identically across every screen, while
- * smoothly extending mirrored edge strips outward to fill `worldBounds` with
- * zero dark letterboxing on portrait phones or ultrawide monitors.
+ * seamlessly extending smooth color-matched atmospheric gradients into extra
+ * viewport margins with zero barcode pixel stretching.
  */
 export function drawBackdrop(
   ctx: CanvasRenderingContext2D,
@@ -99,7 +191,7 @@ export function drawBackdrop(
   const ih = img.naturalHeight || img.height
   if (!iw || !ih) return
 
-  // Fit source inside 1200x760 covering the playfield without distortion.
+  // Fit source inside 1280x720 covering the playfield without distortion.
   const imgAspect = iw / ih
   const worldAspect = WORLD_W / WORLD_H
   let sx = 0
@@ -114,126 +206,71 @@ export function drawBackdrop(
     sy = (ih - sh) * 0.5
   }
 
+  const pal = getEdgePalette(img, sx, sy, sw, sh)
+
   ctx.save()
   if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha
 
-  // Extend horizontal margins by stretching edge slices smoothly.
-  const edgeSrcW = Math.max(4, Math.min(28, sw * 0.025))
+  // Extend horizontal margins with color-matched washes + soft edge feathering.
   if (bounds.minX < 0) {
-    ctx.drawImage(
-      img,
-      sx,
-      sy,
-      edgeSrcW,
-      sh,
-      bounds.minX - 2,
-      0,
-      -bounds.minX + 4,
-      WORLD_H,
-    )
+    ctx.fillStyle = pal.leftAvg
+    ctx.fillRect(bounds.minX - 2, bounds.minY - 2, -bounds.minX + 6, bounds.height + 4)
   }
   if (bounds.maxX > WORLD_W) {
-    ctx.drawImage(
-      img,
-      sx + sw - edgeSrcW,
-      sy,
-      edgeSrcW,
-      sh,
-      WORLD_W - 2,
-      0,
-      bounds.maxX - WORLD_W + 4,
-      WORLD_H,
-    )
+    ctx.fillStyle = pal.rightAvg
+    ctx.fillRect(WORLD_W - 4, bounds.minY - 2, bounds.maxX - WORLD_W + 6, bounds.height + 4)
+  }
+
+  // Extend vertical margins (e.g. portrait phones) with smooth horizontal-to-vertical washes (no 1px stretching).
+  if (bounds.minY < 0) {
+    const hGrad = ctx.createLinearGradient(0, 0, WORLD_W, 0)
+    pal.topStops.forEach((c, idx) => hGrad.addColorStop(idx / (pal.topStops.length - 1), c))
+    ctx.fillStyle = hGrad
+    ctx.fillRect(bounds.minX - 2, bounds.minY - 2, bounds.width + 4, -bounds.minY + 10)
+
+    const depth = ctx.createLinearGradient(0, bounds.minY, 0, 12)
+    depth.addColorStop(0, opts.topWash ?? pal.topDeep)
+    depth.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = depth
+    ctx.fillRect(bounds.minX - 2, bounds.minY - 2, bounds.width + 4, 14 - bounds.minY)
+  }
+
+  if (bounds.maxY > WORLD_H) {
+    const hGrad = ctx.createLinearGradient(0, 0, WORLD_W, 0)
+    pal.botStops.forEach((c, idx) => hGrad.addColorStop(idx / (pal.botStops.length - 1), c))
+    ctx.fillStyle = hGrad
+    ctx.fillRect(bounds.minX - 2, WORLD_H - 10, bounds.width + 4, bounds.maxY - WORLD_H + 12)
+
+    const depth = ctx.createLinearGradient(0, WORLD_H - 12, 0, bounds.maxY)
+    depth.addColorStop(0, 'rgba(0,0,0,0)')
+    depth.addColorStop(1, opts.bottomWash ?? pal.botDeep)
+    ctx.fillStyle = depth
+    ctx.fillRect(bounds.minX - 2, WORLD_H - 12, bounds.width + 4, bounds.maxY - WORLD_H + 14)
   }
 
   // Main centered playfield artwork.
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, WORLD_W, WORLD_H)
 
-  // Extend vertical margins (e.g. portrait phones) above & below seamlessly.
-  const edgeSrcH = Math.max(4, Math.min(28, sh * 0.03))
+  // Softly blend top/bottom painting seams so vertical extensions read as continuous painted edges.
   if (bounds.minY < 0) {
-    // Stretch top edge strip upward across full width
-    if (bounds.minX < 0) {
-      ctx.drawImage(
-        img,
-        sx,
-        sy,
-        edgeSrcW,
-        edgeSrcH,
-        bounds.minX - 2,
-        bounds.minY - 2,
-        -bounds.minX + 4,
-        -bounds.minY + 4,
-      )
-    }
-    if (bounds.maxX > WORLD_W) {
-      ctx.drawImage(
-        img,
-        sx + sw - edgeSrcW,
-        sy,
-        edgeSrcW,
-        edgeSrcH,
-        WORLD_W - 2,
-        bounds.minY - 2,
-        bounds.maxX - WORLD_W + 4,
-        -bounds.minY + 4,
-      )
-    }
-    ctx.drawImage(img, sx, sy, sw, edgeSrcH, 0, bounds.minY - 2, WORLD_W, -bounds.minY + 4)
-    if (opts.topWash) {
-      const g = ctx.createLinearGradient(0, bounds.minY, 0, 12)
-      g.addColorStop(0, opts.topWash)
-      g.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = g
-      ctx.fillRect(bounds.minX, bounds.minY, bounds.width, 12 - bounds.minY)
-    }
+    const seamTop = ctx.createLinearGradient(0, 0, 0, 26)
+    seamTop.addColorStop(0, pal.topStops[2])
+    seamTop.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.save()
+    ctx.globalAlpha *= 0.45
+    ctx.fillStyle = seamTop
+    ctx.fillRect(0, -2, WORLD_W, 28)
+    ctx.restore()
   }
-
   if (bounds.maxY > WORLD_H) {
-    if (bounds.minX < 0) {
-      ctx.drawImage(
-        img,
-        sx,
-        sy + sh - edgeSrcH,
-        edgeSrcW,
-        edgeSrcH,
-        bounds.minX - 2,
-        WORLD_H - 2,
-        -bounds.minX + 4,
-        bounds.maxY - WORLD_H + 4,
-      )
-    }
-    if (bounds.maxX > WORLD_W) {
-      ctx.drawImage(
-        img,
-        sx + sw - edgeSrcW,
-        sy + sh - edgeSrcH,
-        edgeSrcW,
-        edgeSrcH,
-        WORLD_W - 2,
-        WORLD_H - 2,
-        bounds.maxX - WORLD_W + 4,
-        bounds.maxY - WORLD_H + 4,
-      )
-    }
-    ctx.drawImage(
-      img,
-      sx,
-      sy + sh - edgeSrcH,
-      sw,
-      edgeSrcH,
-      0,
-      WORLD_H - 2,
-      WORLD_W,
-      bounds.maxY - WORLD_H + 4,
-    )
-    if (opts.bottomWash) {
-      const g = ctx.createLinearGradient(0, WORLD_H - 12, 0, bounds.maxY)
-      g.addColorStop(0, 'rgba(0,0,0,0)')
-      g.addColorStop(1, opts.bottomWash)
-      ctx.fillStyle = g
-      ctx.fillRect(bounds.minX, WORLD_H - 12, bounds.width, bounds.maxY - WORLD_H + 12)
-    }
+    const seamBot = ctx.createLinearGradient(0, WORLD_H - 26, 0, WORLD_H)
+    seamBot.addColorStop(0, 'rgba(0,0,0,0)')
+    seamBot.addColorStop(1, pal.botStops[2])
+    ctx.save()
+    ctx.globalAlpha *= 0.45
+    ctx.fillStyle = seamBot
+    ctx.fillRect(0, WORLD_H - 26, WORLD_W, 28)
+    ctx.restore()
   }
 
   ctx.restore()
