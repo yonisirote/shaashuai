@@ -15,6 +15,7 @@ import {
 import sukkahDay from '../assets/art/sukkah-day.webp'
 import sukkahPalm from '../assets/art/sukkah/palm.webp'
 import hanukkahNight from '../assets/art/hanukkah-room-night.webp'
+import hanukkahMenorah from '../assets/art/hanukkah/menorah.webp'
 import pesachLiving from '../assets/art/pesach/room-01-living.webp'
 import pesachBread from '../assets/art/pesach/food-bread.webp'
 import pesachMatzah from '../assets/art/pesach/food-matzah.webp'
@@ -48,7 +49,7 @@ export interface PreviewState {
 
 const PREVIEW_SOURCES: Record<PreviewKind, Record<string, string>> = {
   sukkah: { bg: sukkahDay, palm: sukkahPalm },
-  hanukkah: { bg: hanukkahNight },
+  hanukkah: { bg: hanukkahNight, menorah: hanukkahMenorah },
   pesach: { bg: pesachLiving, bread: pesachBread, matzah: pesachMatzah },
   shabbat: SHABBAT_SOURCES,
 }
@@ -229,7 +230,34 @@ const HK_RECTS: Array<[number, number, number, number]> = [
   [471, 138, 122, 130],
 ]
 
-function drawMenorah(ctx: CanvasRenderingContext2D, cx: number, baseY: number, time: number): void {
+const HK_CUP_RATIOS = [0.0514, 0.1594, 0.2666, 0.3739, 0.5, 0.6254, 0.7334, 0.8414, 0.9494]
+const HK_COLORS = ['#e0453a', '#f28a2a', '#f6d238', '#46b04f', '#f6f1e4', '#1fb5a6', '#3a7fe0', '#8a52d6', '#ee6fa6']
+
+function drawMenorah(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  time: number,
+  sprite?: HTMLImageElement,
+): void {
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    const mw = 128
+    const mh = 112
+    ctx.drawImage(sprite, cx - mw * 0.5, baseY - mh, mw, mh)
+    HK_CUP_RATIOS.forEach((r, idx) => {
+      const x = cx + (r - 0.5) * mw
+      const y = baseY - mh * (1 - (idx === 4 ? 0.022 : 0.084))
+      ctx.fillStyle = HK_COLORS[idx]
+      ctx.fillRect(x - 2.2, y - 16, 4.4, 17)
+      drawCandleFlame(ctx, x, y - 17, time, {
+        scale: idx === 4 ? 0.42 : 0.38,
+        seed: idx * 1.3,
+        haloRadius: 22,
+        intensity: 0.9,
+      })
+    })
+    return
+  }
   ctx.save()
   ctx.translate(cx, baseY)
   ctx.lineCap = 'round'
@@ -340,7 +368,7 @@ export function drawHanukkahPreview(
   ctx.ellipse(320, 303, 82, 6, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  drawMenorah(ctx, 320, 298, time)
+  drawMenorah(ctx, 320, 298, time, imgs.menorah)
   drawSpriteGlow(ctx, 320, 255, 120, 'gold', 0.24)
 }
 

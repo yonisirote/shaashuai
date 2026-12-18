@@ -64,7 +64,7 @@ export const SPOTS: readonly Spot[] = [
     zone: { x: 298, y: 150, w: 214, h: 300 },
     anchor: { x: 405, y: 438 },
     focus: { x: 405, y: 330 },
-    roomScale: 0.25,
+    roomScale: 0.31,
   },
   {
     id: 'windowB',
@@ -73,7 +73,7 @@ export const SPOTS: readonly Spot[] = [
     zone: { x: 774, y: 150, w: 216, h: 300 },
     anchor: { x: 882, y: 438 },
     focus: { x: 882, y: 330 },
-    roomScale: 0.25,
+    roomScale: 0.31,
   },
   {
     id: 'door',
@@ -82,7 +82,7 @@ export const SPOTS: readonly Spot[] = [
     zone: { x: 540, y: 210, w: 196, h: 360 },
     anchor: { x: 678, y: 548 },
     focus: { x: 650, y: 400 },
-    roomScale: 0.17,
+    roomScale: 0.22,
   },
 ]
 
@@ -94,7 +94,7 @@ export const SPOT_BY_ID: Record<SpotId, Spot> = {
 
 /** Where the Hanukkiah waits (top surface of the sideboard), bottom-centre of its base. */
 export const MENORAH_START: Pt = { x: 142, y: 428 }
-export const MENORAH_ROOM_SCALE = 0.28
+export const MENORAH_ROOM_SCALE = 0.34
 
 /** Left jamb of the doorway as seen from inside the room (the entrant's right). */
 export const MEZUZAH_ROOM: Pt = { x: 537, y: 340 }
@@ -154,21 +154,25 @@ export const GLASS_DOOR: Rect = { x: 75, y: 0, w: 810, h: 550 }
 /** Mezuzah on the left jamb in the door close-up. */
 export const MEZUZAH_CLOSEUP: Pt = { x: 40, y: 262 }
 
-/** Eight outer cups, evenly spaced; shamash is centred and raised above them. */
-export const CUP_SPACING = 90
+/** Drawn dimensions of the painted brass Hanukkiah in closeup world units. */
+export const MENORAH_DRAW_W = 408
+export const MENORAH_DRAW_H = 356
+/** Normalized X centers of the 8 branch cups measured from menorah.webp. */
+export const MENORAH_CUP_RATIOS: readonly number[] = [
+  0.0514, 0.1594, 0.2666, 0.3739, 0.6254, 0.7334, 0.8414, 0.9494,
+]
 export const MENORAH_CENTER_X = 640
-export const CUP_X: readonly number[] = Array.from(
-  { length: 8 },
-  (_, i) => MENORAH_CENTER_X + (i - 3.5) * CUP_SPACING,
+export const CUP_X: readonly number[] = MENORAH_CUP_RATIOS.map(
+  (r) => MENORAH_CENTER_X + (r - 0.5) * MENORAH_DRAW_W,
 )
 export const SHAMASH_X = MENORAH_CENTER_X
-/** Cup rim offsets from the base y. */
-export const CUP_DY = -205
-export const SHAMASH_DY = -292
-export const CANDLE_H = 96
+/** Cup rim offsets from the base y (aligned to measured brass cup rims in menorah.webp). */
+export const CUP_DY = -Math.round(MENORAH_DRAW_H * (1 - 0.084))
+export const SHAMASH_DY = -Math.round(MENORAH_DRAW_H * (1 - 0.022))
+export const CANDLE_H = 88
 export const WICK_DY = -(CANDLE_H + 8)
-/** Generous touch radius around a wick. */
-export const WICK_RADIUS = 62
+/** Generous touch radius around a wick (tuned to 44px cup spacing). */
+export const WICK_RADIUS = 42
 
 export interface CloseupLayout {
   base: Pt
@@ -192,22 +196,23 @@ export function closeupLayout(id: SpotId): CloseupLayout {
   }
 }
 
-/** Cedar matchbox, bottom-left. */
-export const MATCHBOX: Rect = { x: 75, y: 650, w: 170, h: 60 }
+/** Vintage wooden matchbox, bottom-left (aligned to painted matchbox.webp). */
+export const MATCHBOX: Rect = { x: 56, y: 586, w: 204, h: 128 }
 
-/** Carved nine-well candle tray, bottom-right ({x, y} is its top-left corner). */
-export const TRAY: Rect & { wells: number } = { x: 855, y: 650, w: 350, h: 60, wells: 9 }
+/** Carved nine-candle wooden tray, bottom-right ({x, y, w} aligns 1:1 with the 9 painted candles). */
+export const TRAY: Rect & { wells: number } = { x: 934, y: 540, w: 268, h: 170, wells: 9 }
 
 export function trayWellCenter(i: number): Pt {
   const wellW = TRAY.w / TRAY.wells
   return { x: TRAY.x + wellW * (i + 0.5), y: TRAY.y + TRAY.h * 0.5 }
 }
 
-/** Index of the tray well under (x, y) (taller than the tray so poking candles are grabbable). */
+/** Index of the tray well under (x, y) (generous vertical grab box covering candles + tray). */
 export function trayWellAt(x: number, y: number): number | null {
-  if (x < TRAY.x || x > TRAY.x + TRAY.w) return null
-  if (y < TRAY.y - 70 || y > TRAY.y + TRAY.h + 12) return null
-  const i = Math.floor(((x - TRAY.x) / TRAY.w) * TRAY.wells)
+  if (x < TRAY.x - 10 || x > TRAY.x + TRAY.w + 10) return null
+  if (y < TRAY.y - 34 || y > TRAY.y + TRAY.h + 12) return null
+  const clamped = Math.max(0, Math.min(TRAY.w - 0.01, x - TRAY.x))
+  const i = Math.floor((clamped / TRAY.w) * TRAY.wells)
   return i >= 0 && i < TRAY.wells ? i : null
 }
 

@@ -21,6 +21,8 @@ import {
   GLASS_DOOR,
   MATCHBOX,
   MENORAH_CENTER_X,
+  MENORAH_DRAW_H,
+  MENORAH_DRAW_W,
   MENORAH_ROOM_SCALE,
   MENORAH_START,
   MEZUZAH_CLOSEUP,
@@ -46,6 +48,9 @@ export interface ArtImages {
   roomNight?: HTMLImageElement
   closeupWindow?: HTMLImageElement
   closeupDoor?: HTMLImageElement
+  menorah?: HTMLImageElement
+  matchbox?: HTMLImageElement
+  tray?: HTMLImageElement
 }
 
 const TAU = Math.PI * 2
@@ -268,6 +273,8 @@ export interface StructureOpts {
   time: number
   /** Per slot (0..7 outer cups, 8 = shamash): warm flame reflection 0..1. */
   warm: readonly number[]
+  /** Painted heirloom brass Hanukkiah sprite (when loaded). */
+  sprite?: HTMLImageElement
   /** Called between the back and front of every cup so the candle sits inside. */
   candle?: (slot: number, x: number, rimY: number) => void
 }
@@ -277,6 +284,42 @@ export interface StructureOpts {
  * y up is negative. Eight strictly level outer cups and a taller centred shamash cup.
  */
 export function drawMenorahStructure(ctx: CanvasRenderingContext2D, o: StructureOpts): void {
+  if (o.sprite && o.sprite.complete && o.sprite.naturalWidth > 0) {
+    ctx.drawImage(
+      o.sprite,
+      -MENORAH_DRAW_W * 0.5,
+      -MENORAH_DRAW_H,
+      MENORAH_DRAW_W,
+      MENORAH_DRAW_H,
+    )
+    // Seat candles cleanly inside each painted brass cup with a curved golden front rim overlay.
+    const drawSeated = (slot: number, x: number, y: number): void => {
+      if (!o.candle) return
+      o.candle(slot, x, y)
+      ctx.strokeStyle = 'rgba(246, 212, 122, 0.85)'
+      ctx.lineWidth = 2.6
+      ctx.beginPath()
+      ctx.ellipse(x, y + 1, 12, 3.2, 0, 0.15, Math.PI - 0.15)
+      ctx.stroke()
+      ctx.strokeStyle = 'rgba(92, 56, 14, 0.55)'
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      ctx.ellipse(x, y + 3, 12.5, 3.4, 0, 0.2, Math.PI - 0.2)
+      ctx.stroke()
+    }
+    for (let i = 0; i < 8; i++) drawSeated(i, CUP_X[i] - MENORAH_CENTER_X, CUP_DY)
+    drawSeated(8, SHAMASH_X - MENORAH_CENTER_X, SHAMASH_DY)
+
+    // Dynamic warm brass reflections from lit flames.
+    for (let i = 0; i < 9; i++) {
+      const x = i < 8 ? CUP_X[i] - MENORAH_CENTER_X : 0
+      const y = i < 8 ? CUP_DY : SHAMASH_DY
+      const tw = 0.5 + 0.5 * Math.sin(o.time * 1.4 + i * 1.9)
+      drawSpriteGlow(ctx, x - 3, y + 5, 14 + o.warm[i] * 14, 'white', 0.1 + tw * 0.08 + o.warm[i] * 0.28)
+    }
+    return
+  }
+
   const grad = brassGradient(ctx, -340, 340)
   const stemGrad = brassGradient(ctx, -9, 9)
   const plinthGrad = brassGradient(ctx, -120, 120)
@@ -404,7 +447,8 @@ export function drawCandle(
 ): void {
   const hex = CANDLE_COLORS[colorIdx % CANDLE_COLORS.length]
   const top = rimY - CANDLE_H
-  const g = ctx.createLinearGradient(x - 10, 0, x + 10, 0)
+  const halfW = 7.5
+  const g = ctx.createLinearGradient(x - halfW, 0, x + halfW, 0)
   g.addColorStop(0, shade(hex, -0.32))
   g.addColorStop(0.3, hex)
   g.addColorStop(0.45, shade(hex, 0.3))
@@ -412,35 +456,39 @@ export function drawCandle(
   g.addColorStop(1, shade(hex, -0.38))
   ctx.fillStyle = g
   ctx.beginPath()
-  ctx.rect(x - 10, top, 20, CANDLE_H + 8)
+  ctx.rect(x - halfW, top, halfW * 2, CANDLE_H + 3)
   ctx.fill()
+  // Soft storybook ink contour matching painted watercolor props
+  ctx.strokeStyle = 'rgba(66, 40, 22, 0.42)'
+  ctx.lineWidth = 1.1
+  ctx.strokeRect(x - halfW, top, halfW * 2, CANDLE_H + 3)
   // Wax cap.
   ctx.fillStyle = shade(hex, 0.38)
   ctx.beginPath()
-  ctx.ellipse(x, top, 10, 3.2, 0, 0, TAU)
+  ctx.ellipse(x, top, halfW, 2.6, 0, 0, TAU)
   ctx.fill()
   ctx.fillStyle = shade(hex, wickLit ? 0.58 : 0.12)
   ctx.beginPath()
-  ctx.ellipse(x, top, 6.6, 1.9, 0, 0, TAU)
+  ctx.ellipse(x, top, halfW * 0.65, 1.6, 0, 0, TAU)
   ctx.fill()
   // Glossy, dripless highlight.
   ctx.fillStyle = 'rgba(255, 255, 255, 0.38)'
-  roundRectPath(ctx, x - 6.2, top + 6, 3, CANDLE_H - 24, 1.5)
+  roundRectPath(ctx, x - 4.6, top + 6, 2.3, CANDLE_H - 22, 1.2)
   ctx.fill()
   ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
-  roundRectPath(ctx, x + 3.4, top + 10, 1.6, CANDLE_H - 36, 0.8)
+  roundRectPath(ctx, x + 2.4, top + 10, 1.3, CANDLE_H - 32, 0.7)
   ctx.fill()
   // Braided cotton wick.
   const wl = -WICK_DY - CANDLE_H
   ctx.fillStyle = wickLit ? '#2b1d14' : '#ece0c2'
-  ctx.fillRect(x - 1.4, top - wl, 2.8, wl)
+  ctx.fillRect(x - 1.2, top - wl, 2.4, wl)
   ctx.strokeStyle = wickLit ? 'rgba(255, 150, 60, 0.6)' : 'rgba(120, 96, 60, 0.75)'
-  ctx.lineWidth = 0.9
+  ctx.lineWidth = 0.85
   ctx.beginPath()
   for (let i = 0; i < 3; i++) {
     const yy = top - wl + 1.2 + i * 2.5
-    ctx.moveTo(x - 1.4, yy)
-    ctx.lineTo(x + 1.4, yy + 1.6)
+    ctx.moveTo(x - 1.2, yy)
+    ctx.lineTo(x + 1.2, yy + 1.6)
   }
   ctx.stroke()
 }
@@ -575,6 +623,7 @@ function drawRoomMenorah(
   time: number,
   nightMix: number,
   idle: boolean,
+  sprite?: HTMLImageElement,
 ): void {
   const breathe = 0.5 + 0.5 * Math.sin(time * 1.8)
   if (m.held) {
@@ -582,15 +631,15 @@ function drawRoomMenorah(
   } else if (idle) {
     drawSpriteGlow(ctx, m.x, m.y - 50, 92, 'gold', 0.12 + breathe * 0.12)
   }
-  // Contact shadow.
-  ctx.fillStyle = 'rgba(30, 18, 10, 0.32)'
+  // Contact shadow hugging the octagonal brass plinth.
+  ctx.fillStyle = 'rgba(30, 18, 10, 0.34)'
   ctx.beginPath()
-  ctx.ellipse(m.x, m.y + 2, 118 * m.scale, 12 * m.scale, 0, 0, TAU)
+  ctx.ellipse(m.x, m.y + 1, 64 * m.scale, 10 * m.scale, 0, 0, TAU)
   ctx.fill()
   ctx.save()
   ctx.translate(m.x, m.y)
   ctx.scale(m.scale, m.scale)
-  drawMenorahStructure(ctx, { time: time + breathe, warm: ZERO_WARM })
+  drawMenorahStructure(ctx, { time: time + breathe, warm: ZERO_WARM, sprite })
   ctx.restore()
   if (nightMix > 0.05) drawSpriteGlow(ctx, m.x, m.y - 40, 70, 'amber', 0.2 * nightMix)
 }
@@ -637,7 +686,7 @@ export function drawRoomScene(
   drawStool(ctx, STOOL_ROOM.x, STOOL_ROOM.y, 0.85)
 
   const idle = r.placed === null && !r.menorah.held
-  drawRoomMenorah(ctx, r.menorah, time, r.nightMix, idle)
+  drawRoomMenorah(ctx, r.menorah, time, r.nightMix, idle, images.menorah)
 
   ctx.restore()
 }
@@ -716,17 +765,17 @@ export function drawCloseupScene(
   ctx.fillStyle = `rgba(16, 10, 34, ${0.1 + 0.3 * r.litMix})`
   ctx.fillRect(bounds.minX, bounds.minY, bounds.width, bounds.height)
 
-  // Sill / stool warmth + contact shadow.
+  // Sill / stool warmth + contact shadow hugging the octagonal brass plinth.
   const bx = layout.base.x + r.shakeX
   const by = layout.base.y
   drawSpriteGlow(ctx, bx, by - 6, 250, 'amber', 0.26 * r.litMix)
-  ctx.fillStyle = 'rgba(28, 16, 8, 0.4)'
+  ctx.fillStyle = 'rgba(28, 16, 8, 0.36)'
   ctx.beginPath()
-  ctx.ellipse(bx, by + 5, 132, 15, 0, 0, TAU)
+  ctx.ellipse(bx, by + 2, 64, 11, 0, 0, TAU)
   ctx.fill()
-  ctx.fillStyle = 'rgba(28, 16, 8, 0.28)'
+  ctx.fillStyle = 'rgba(28, 16, 8, 0.2)'
   ctx.beginPath()
-  ctx.ellipse(bx + 6, by + 6, 150, 19, 0, 0, TAU)
+  ctx.ellipse(bx + 3, by + 4, 82, 15, 0, 0, TAU)
   ctx.fill()
 
   // The Hanukkiah, with seated candles.
@@ -736,6 +785,7 @@ export function drawCloseupScene(
   drawMenorahStructure(ctx, {
     time,
     warm,
+    sprite: images.menorah,
     candle: (slot, x, rimY) => {
       const color = r.slots[slot]
       if (color === null || color === undefined) return
@@ -772,11 +822,18 @@ export function drawCloseupScene(
   drawMatchbox(
     ctx,
     r.matchSlide,
-    r.phase === 'light' ? 1 : 0.7,
+    r.phase === 'light' ? 1 : 0.72,
     time,
     r.phase === 'light' && r.held === null && r.flame[8] < 0.5,
+    images.matchbox,
   )
-  drawTray(ctx, r.phase === 'candles' ? 1 : 0.5, time, r.phase === 'candles' && r.held === null)
+  drawTray(
+    ctx,
+    r.phase === 'candles' ? 1 : 0.78,
+    time,
+    r.phase === 'candles' && r.held === null,
+    images.tray,
+  )
 
   // Gentle invite glow on the lit shamash when waiting to be lifted.
   if (r.phase === 'light' && r.held === null && r.flame[8] >= 0.5) {
@@ -873,12 +930,23 @@ function drawMatchbox(
   alpha: number,
   time: number,
   idle: boolean,
+  sprite?: HTMLImageElement,
 ): void {
   const { x, y, w, h } = MATCHBOX
   ctx.save()
   ctx.globalAlpha *= alpha
   if (idle) {
-    drawSpriteGlow(ctx, x + w * 0.5, y + h * 0.5, 100, 'gold', 0.18 + 0.12 * Math.sin(time * 4))
+    drawSpriteGlow(ctx, x + w * 0.5, y + h * 0.5, 118, 'gold', 0.2 + 0.12 * Math.sin(time * 4))
+  }
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    ctx.fillStyle = 'rgba(26, 16, 8, 0.34)'
+    ctx.beginPath()
+    ctx.ellipse(x + w * 0.5, y + h * 0.86, w * 0.46, 14, 0, 0, TAU)
+    ctx.fill()
+    const lift = slide * 6
+    ctx.drawImage(sprite, x, y - lift, w, h)
+    ctx.restore()
+    return
   }
   ctx.fillStyle = 'rgba(26, 16, 8, 0.38)'
   roundRectPath(ctx, x + 4, y + 7, w, h, 8)
@@ -947,10 +1015,32 @@ function drawMatchbox(
   ctx.restore()
 }
 
-function drawTray(ctx: CanvasRenderingContext2D, alpha: number, time: number, idle: boolean): void {
+function drawTray(
+  ctx: CanvasRenderingContext2D,
+  alpha: number,
+  time: number,
+  idle: boolean,
+  sprite?: HTMLImageElement,
+): void {
   const { x, y, w, h } = TRAY
   ctx.save()
   ctx.globalAlpha *= alpha
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    const drawW = 320
+    const drawH = Math.round(drawW / (sprite.naturalWidth / sprite.naturalHeight))
+    const dx = x + (w - drawW) * 0.5
+    const dy = y + h - drawH + 4
+    ctx.fillStyle = 'rgba(26, 16, 8, 0.34)'
+    ctx.beginPath()
+    ctx.ellipse(x + w * 0.5, y + h + 1, drawW * 0.46, 12, 0, 0, TAU)
+    ctx.fill()
+    if (idle) {
+      drawSpriteGlow(ctx, x + w * 0.5, y + h * 0.35, 150, 'gold', 0.12 + 0.08 * Math.sin(time * 3))
+    }
+    ctx.drawImage(sprite, dx, dy, drawW, drawH)
+    ctx.restore()
+    return
+  }
   ctx.fillStyle = 'rgba(26, 16, 8, 0.38)'
   roundRectPath(ctx, x + 4, y + 8, w, h, 12)
   ctx.fill()

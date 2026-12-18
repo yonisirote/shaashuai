@@ -12,6 +12,7 @@ import { WORLD_H, WORLD_W, type WorldBounds } from '../../engine/viewport'
 import hillsUrl from '../../assets/art/shabbat-hills.webp'
 import homesUrl from '../../assets/art/shabbat-homes.webp'
 import shulUrl from '../../assets/art/shabbat-shul.webp'
+import boySheetUrl from '../../assets/art/shabbat/boy-sheet.webp'
 import challahUrl from '../../assets/art/shabbat/challah.webp'
 import candlesUrl from '../../assets/art/shabbat/candles.webp'
 import kiddushUrl from '../../assets/art/shabbat/kiddush.webp'
@@ -25,7 +26,6 @@ import {
   STUMBLE_DURATION,
   TRACK_LENGTH,
   runnerHeight,
-  runnerJumpProgress,
   type CourseFeature,
   type ObstacleId,
   type RewardId,
@@ -39,6 +39,7 @@ export const ART_SOURCES = {
   hills: hillsUrl,
   homes: homesUrl,
   shul: shulUrl,
+  boy: boySheetUrl,
   challah: challahUrl,
   candles: candlesUrl,
   kiddush: kiddushUrl,
@@ -411,15 +412,12 @@ function paintPedestal(c: CanvasRenderingContext2D, w: number, h: number): void 
 
 // -------------------------------------------------------------- renderer
 
-interface TzNode {
-  x: number
-  y: number
-  px: number
-  py: number
-}
-
-const TZ_SEGMENTS = 5
-const TZ_SEG_LEN = 8
+const BOY_CELL_W = 320
+const BOY_CELL_H = 340
+const BOY_COLS = 4
+const BOY_DRAW_H = 180
+const BOY_DRAW_W = BOY_DRAW_H * (BOY_CELL_W / BOY_CELL_H)
+const BOY_FOOT_RATIO = (BOY_CELL_H - 14) / BOY_CELL_H
 
 export interface SceneFrame {
   images: ArtImages
@@ -463,7 +461,6 @@ export class ShabbatRenderer {
   private hills: BakedParallax | null = null
   private homes: BakedParallax | null = null
   private readonly stars: { x: number; y: number; s: number; ph: number }[]
-  private readonly tz: TzNode[][] = [[], []]
   private landT = 0
   private takeoffT = 0
   private airBlend = 0
@@ -477,7 +474,6 @@ export class ShabbatRenderer {
       s: 0.8 + rng() * 1.6,
       ph: rng() * 6.28,
     }))
-    this.resetTzitzit(RUNNER_X, GROUND_Y - 60)
   }
 
   reset(): void {
@@ -485,16 +481,12 @@ export class ShabbatRenderer {
     this.takeoffT = 0
     this.airBlend = 0
     this.runnerSx = RUNNER_X
-    this.resetTzitzit(RUNNER_X, GROUND_Y - 60)
   }
 
-  /** Step pose & tzitzit cleanly for static preview snapshots. */
+  /** Step pose cleanly for static preview snapshots. */
   seedStaticPose(runner: RunnerState): void {
     this.runnerSx = this.sx(runner)
-    this.resetTzitzit(this.runnerSx, GROUND_Y - runnerHeight(runner) * JUMP_PX - 58)
-    for (let i = 0; i < 24; i++) {
-      this.update(1 / 60, runner)
-    }
+    this.airBlend = runner.jumpTime >= 0 ? 1 : 0
     this.landT = 0
     this.takeoffT = 0
   }
@@ -516,65 +508,13 @@ export class ShabbatRenderer {
     return RUNNER_X + (doorX - 96 - RUNNER_X) * k
   }
 
-  private resetTzitzit(ax: number, ay: number): void {
-    for (let s = 0; s < 2; s++) {
-      this.tz[s] = Array.from({ length: TZ_SEGMENTS + 1 }, (_, i) => ({
-        x: ax - i * TZ_SEG_LEN,
-        y: ay + i * 2,
-        px: ax - i * TZ_SEG_LEN,
-        py: ay + i * 2,
-      }))
-    }
-  }
-
   update(dt: number, runner: RunnerState): void {
     const step = Math.min(dt, 0.05)
     if (this.landT > 0) this.landT = Math.max(0, this.landT - step)
     if (this.takeoffT > 0) this.takeoffT = Math.max(0, this.takeoffT - step)
     const airborne = runner.jumpTime >= 0 ? 1 : 0
     this.airBlend += (airborne - this.airBlend) * Math.min(1, step * 14)
-
-    const sx = this.sx(runner)
-    this.runnerSx = sx
-    const hipY = GROUND_Y - runnerHeight(runner) * JUMP_PX - 58
-    const wind = -(runner.speed || 12) * 9
-    for (let s = 0; s < 2; s++) {
-      const chain = this.tz[s]
-      const ax = sx - 7 + s * 6
-      const ay = hipY + 6 + s * 1.5
-      chain[0].x = ax
-      chain[0].y = ay
-      chain[0].px = ax
-      chain[0].py = ay
-      for (let i = 1; i < chain.length; i++) {
-        const n = chain[i]
-        const vx = (n.x - n.px) * 0.93
-        const vy = (n.y - n.py) * 0.93
-        n.px = n.x
-        n.py = n.y
-        n.x += vx + wind * step * step * (1 + s * 0.2)
-        n.y += vy + 520 * step * step
-      }
-      for (let it = 0; it < 3; it++) {
-        for (let i = 1; i < chain.length; i++) {
-          const a = chain[i - 1]
-          const b = chain[i]
-          const dx = b.x - a.x
-          const dy = b.y - a.y
-          const d = Math.hypot(dx, dy) || 1
-          const diff = (d - TZ_SEG_LEN) / d
-          if (i === 1) {
-            b.x -= dx * diff
-            b.y -= dy * diff
-          } else {
-            a.x += dx * diff * 0.5
-            a.y += dy * diff * 0.5
-            b.x -= dx * diff * 0.5
-            b.y -= dy * diff * 0.5
-          }
-        }
-      }
-    }
+    this.runnerSx = this.sx(runner)
   }
 
   // ------------------------------------------------------------ drawing
@@ -993,558 +933,93 @@ export class ShabbatRenderer {
   }
 
   private drawBoy(ctx: CanvasRenderingContext2D, frame: SceneFrame): void {
-    const { runner, time } = frame
+    const { runner, images, time } = frame
     const sx = this.runnerSx
     const h = runnerHeight(runner)
     const lift = h * JUMP_PX
     const footY = GROUND_Y - lift
     const finishedRun = runner.finished && runner.finishTime < DOOR_APPROACH
     const celebrating = runner.finished && !finishedRun
-    const hop = celebrating ? Math.abs(Math.sin(runner.finishTime * 5.5)) * 24 : 0
+    const hop = celebrating ? Math.abs(Math.sin(runner.finishTime * 5.5)) * 22 : 0
     const air = Math.max(this.airBlend, celebrating ? 0.68 : 0)
 
     softShadow(
       ctx,
       sx - 2,
       GROUND_Y + 5,
-      36 * (1 - 0.34 * h),
+      38 * (1 - 0.34 * h),
       8,
       0.32 * (1 - 0.56 * Math.min(1, (lift + hop) / JUMP_PX)),
     )
 
-    const phase = finishedRun ? time * 10 : runner.x * 0.52
+    const phase = finishedRun ? time * 11 : runner.x * 0.56
     const stumbleK = runner.stumbleTimer > 0 ? runner.stumbleTimer / STUMBLE_DURATION : 0
-    const jp = runnerJumpProgress(runner)
 
     let scaleX = 1
     let scaleY = 1
     if (this.takeoffT > 0) {
       const k = this.takeoffT / 0.18
-      scaleY = 1 + 0.09 * k
-      scaleX = 1 - 0.06 * k
+      scaleY = 1 + 0.08 * k
+      scaleX = 1 - 0.05 * k
     }
     if (this.landT > 0) {
       const k = this.landT / 0.2
-      scaleY = 1 - 0.12 * k
-      scaleX = 1 + 0.1 * k
+      scaleY = 1 - 0.1 * k
+      scaleX = 1 + 0.09 * k
     }
 
-    const lean =
-      (celebrating ? -0.05 : 0.14) +
-      (air > 0.5 ? 0.05 : 0) -
-      stumbleK * 0.45 * Math.sin(stumbleK * Math.PI * 0.9 + 0.4)
-    const bounce = air > 0.5 || celebrating ? 0 : Math.abs(Math.sin(phase)) * 3.5
-
-    const ink = '#462d1e'
-    const taperPoly = (
-      x1: number,
-      y1: number,
-      r1: number,
-      x2: number,
-      y2: number,
-      r2: number,
-      fill: string | CanvasGradient,
-      strokeW = 1.6,
-    ): void => {
-      const dx = x2 - x1
-      const dy = y2 - y1
-      const len = Math.hypot(dx, dy) || 1
-      const nx = -dy / len
-      const ny = dx / len
-      ctx.beginPath()
-      ctx.moveTo(x1 + nx * r1, y1 + ny * r1)
-      ctx.lineTo(x2 + nx * r2, y2 + ny * r2)
-      ctx.arc(x2, y2, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx), true)
-      ctx.lineTo(x1 - nx * r1, y1 - ny * r1)
-      ctx.arc(x1, y1, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx), true)
-      ctx.closePath()
-      ctx.fillStyle = fill
-      ctx.fill()
-      ctx.strokeStyle = ink
-      ctx.lineWidth = strokeW
-      ctx.stroke()
+    // Select painted pose frame from 4x2 watercolor sprite sheet:
+    // Row 0: [0..3] 4-frame joyful run cycle
+    // Row 1: 4 = crouch takeoff, 5 = mid-air joyful leap, 6 = comic stumble, 7 = arms-wide celebration
+    let cell = 0
+    if (celebrating) {
+      cell = 7
+    } else if (stumbleK > 0) {
+      cell = 6
+    } else if (this.takeoffT > 0.11 && lift < 34) {
+      cell = 4
+    } else if (air > 0.25) {
+      cell = 5
+    } else {
+      cell = ((Math.floor(phase / (Math.PI * 0.5)) % 4) + 4) % 4
     }
+
+    const bounce = air > 0.25 || celebrating || stumbleK > 0 ? 0 : Math.abs(Math.sin(phase)) * 3.5
+    const tilt = stumbleK > 0 ? -stumbleK * 0.12 * Math.sin(stumbleK * Math.PI) : 0
 
     ctx.save()
-    ctx.translate(sx, footY - hop)
+    ctx.translate(sx, footY - hop - bounce)
+    if (tilt !== 0) ctx.rotate(tilt)
     ctx.scale(scaleX, scaleY)
 
-    const hipY = -61 - bounce
-    const legLen1 = 29
-    const legLen2 = 29
-
-    const legPose = (psi: number, airFront: boolean): { t: number; s: number } => {
-      const runT = 0.88 * Math.sin(psi)
-      const runS = runT - (0.24 + 0.92 * Math.max(0, Math.cos(psi)))
-      const idleT = 0.05 * Math.sin(psi)
-      const baseT = celebrating ? idleT : runT
-      const baseS = celebrating ? idleT : runS
-      const airT = airFront ? 1.05 : -0.58
-      const airS = airFront ? -0.22 : -1.85
-      return { t: lerp(baseT, airT, air), s: lerp(baseS, airS, air) }
+    if (celebrating) {
+      drawSpriteGlow(ctx, 0, -82, 130, 'gold', 0.26)
     }
 
-    const drawLeg = (pose: { t: number; s: number }, isFront: boolean): void => {
-      const hx = isFront ? 2 : -3
-      const kx = hx + Math.sin(pose.t) * legLen1
-      const ky = hipY + Math.cos(pose.t) * legLen1
-      const fx = kx + Math.sin(pose.s) * legLen2
-      const fy = ky + Math.cos(pose.s) * legLen2
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-
-      const pantsGrad = ctx.createLinearGradient(hx - 10, hipY, fx + 10, fy)
-      pantsGrad.addColorStop(0, isFront ? '#2e417b' : '#1b264d')
-      pantsGrad.addColorStop(1, isFront ? '#1f2e59' : '#151e3d')
-
-      // Seamless continuous sculpted trousers (no overlapping knee/hip capsule seams)
-      const cx2 = fx
-      const cy2 = fy - 4
-      const tdx = kx - hx
-      const tdy = ky - hipY
-      const tlen = Math.hypot(tdx, tdy) || 1
-      const tnx = -tdy / tlen
-      const tny = tdx / tlen
-      const sdx = cx2 - kx
-      const sdy = cy2 - ky
-      const slen = Math.hypot(sdx, sdy) || 1
-      const snx = -sdy / slen
-      const sny = sdx / slen
-      const mx = (tnx + snx) * 0.5
-      const my = (tny + sny) * 0.5
-      const mlen = Math.hypot(mx, my) || 1
-      const knx = mx / mlen
-      const kny = my / mlen
-
-      const rHip = 9.4
-      const rKnee = 7.6
-      const rAnkle = 6.3
-
-      ctx.beginPath()
-      ctx.moveTo(hx - tnx * rHip, hipY - tny * rHip)
-      ctx.quadraticCurveTo(hx, hipY - 7, hx + tnx * rHip, hipY + tny * rHip)
-      ctx.quadraticCurveTo(
-        (hx + kx) * 0.5 + tnx * 8.5,
-        (hipY + ky) * 0.5 + tny * 8.5,
-        kx + knx * rKnee,
-        ky + kny * rKnee,
+    const sheet = images.boy
+    if (sheet && sheet.complete && sheet.naturalWidth > 0) {
+      const col = cell % BOY_COLS
+      const row = Math.floor(cell / BOY_COLS)
+      ctx.drawImage(
+        sheet,
+        col * BOY_CELL_W,
+        row * BOY_CELL_H,
+        BOY_CELL_W,
+        BOY_CELL_H,
+        -BOY_DRAW_W * 0.5,
+        -BOY_DRAW_H * BOY_FOOT_RATIO + 4,
+        BOY_DRAW_W,
+        BOY_DRAW_H,
       )
-      ctx.quadraticCurveTo(
-        (kx + cx2) * 0.5 + snx * 7,
-        (ky + cy2) * 0.5 + sny * 7,
-        cx2 + snx * rAnkle,
-        cy2 + sny * rAnkle,
-      )
-      ctx.lineTo(cx2 - snx * rAnkle, cy2 - sny * rAnkle)
-      ctx.quadraticCurveTo(
-        (kx + cx2) * 0.5 - snx * 6.8,
-        (ky + cy2) * 0.5 - sny * 6.8,
-        kx - knx * (rKnee * 0.92),
-        ky - kny * (rKnee * 0.92),
-      )
-      ctx.quadraticCurveTo(
-        (hx + kx) * 0.5 - tnx * 8.2,
-        (hipY + ky) * 0.5 - tny * 8.2,
-        hx - tnx * rHip,
-        hipY - tny * rHip,
-      )
-      ctx.closePath()
-      ctx.fillStyle = pantsGrad
-      ctx.fill()
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 1.55
-      ctx.stroke()
-
-      // Subtle sunset thigh highlight & knee fold crease
-      if (isFront) {
-        ctx.strokeStyle = 'rgba(255, 224, 178, 0.34)'
-        ctx.lineWidth = 1.2
-        ctx.beginPath()
-        ctx.moveTo(hx + tnx * 6 + tdx * 0.18, hipY + tny * 6 + tdy * 0.18)
-        ctx.lineTo(kx + knx * 5, ky + kny * 5)
-        ctx.stroke()
-      }
-      ctx.strokeStyle = 'rgba(18, 24, 52, 0.42)'
-      ctx.lineWidth = 1.15
-      ctx.beginPath()
-      ctx.moveTo(kx - knx * (rKnee * 0.72), ky - kny * (rKnee * 0.72))
-      ctx.lineTo(kx - knx * 1.5, ky - kny * 1.5)
-      ctx.stroke()
-
-      // Ivory sock cuff at ankle
-      ctx.fillStyle = '#f8f2e4'
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 1.2
-      roundRectPath(ctx, fx - 4.2, fy - 6.5, 8.6, 7.5, 3)
-      ctx.fill()
-      ctx.stroke()
-
-      // Sculpted chestnut leather Shabbat shoe
-      ctx.save()
-      ctx.translate(fx + 3.5, fy + 0.8)
-      ctx.rotate(pose.s * -0.32)
-      // Sole
-      ctx.fillStyle = '#2d1c13'
-      roundRectPath(ctx, -9, 2.5, 22, 4.2, 2)
-      ctx.fill()
-      // Vamp body
-      const shoeG = ctx.createLinearGradient(0, -6, 0, 4)
-      shoeG.addColorStop(0, isFront ? '#7e4d31' : '#5e3823')
-      shoeG.addColorStop(1, isFront ? '#54301d' : '#3e2315')
-      ctx.fillStyle = shoeG
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 1.45
-      ctx.beginPath()
-      ctx.moveTo(-8.5, 3)
-      ctx.lineTo(-8.5, -3)
-      ctx.quadraticCurveTo(-2, -6.5, 5, -4.5)
-      ctx.quadraticCurveTo(13, -3.5, 13.5, 1.5)
-      ctx.quadraticCurveTo(13.5, 3.5, 10, 3.5)
-      ctx.closePath()
-      ctx.fill()
-      ctx.stroke()
-      // Subtle toe shine
-      ctx.fillStyle = 'rgba(255, 232, 200, 0.28)'
-      ctx.beginPath()
-      ctx.ellipse(7.5, -1, 3.2, 1.3, 0.2, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
     }
 
-    const backLeg = legPose(phase + Math.PI, false)
-    const frontLeg = legPose(phase, true)
-    drawLeg(backLeg, false)
-
-    const armPose = (psi: number, front: boolean): { a: number; f: number } => {
-      const swing = -0.82 * Math.sin(psi)
-      const runA = swing
-      const runF = swing + 1.05
-      let a = celebrating ? 2.65 + 0.14 * Math.sin(time * 9 + (front ? 0 : 1.4)) : runA
-      let f = celebrating ? a + 0.15 : runF
-      const jumpA = front ? 1.42 : -0.78
-      const jumpF = front ? 2.24 : 0.36
-      a = lerp(a, jumpA, celebrating ? 0 : air)
-      f = lerp(f, jumpF, celebrating ? 0 : air)
-      if (stumbleK > 0) {
-        const fl = Math.sin(time * 20 + (front ? 0 : 2))
-        a = lerp(a, 1.3 + fl * 0.55, stumbleK)
-        f = lerp(f, 1.8 + fl * 0.55, stumbleK)
-      }
-      return { a, f }
-    }
-
-    // Torso (rotates softly from hips).
-    ctx.save()
-    ctx.translate(0, hipY)
-    ctx.rotate(lean)
-
-    const drawArm = (pose: { a: number; f: number }, tone: 'back' | 'front'): void => {
-      const sxo = tone === 'front' ? 2 : 5
-      const syo = -41
-      const ex = sxo + Math.sin(pose.a) * 20
-      const ey = syo + Math.cos(pose.a) * 20
-      const hx = ex + Math.sin(pose.f) * 18
-      const hy = ey + Math.cos(pose.f) * 18
-      const skin = tone === 'back' ? '#dfa87c' : '#f5c69d'
-
-      // Rolled white cotton sleeve + shaded forearm
-      taperPoly(sxo, syo, 6.4, ex, ey, 5.2, tone === 'back' ? '#e5decb' : '#fffdf6', 1.45)
-      taperPoly(ex, ey, 4.4, hx, hy, 3.5, skin, 1.4)
-
-      // Crisp folded shirt sleeve band perpendicular to upper arm
-      ctx.save()
-      ctx.translate(ex, ey)
-      ctx.rotate(-pose.a)
-      ctx.fillStyle = tone === 'back' ? '#dcd3bd' : '#f5edda'
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 1.15
-      roundRectPath(ctx, -6, -2.6, 12, 4.6, 2)
-      ctx.fill()
-      ctx.stroke()
-      ctx.restore()
-
-      // Soft rounded hand with thumb hint
-      ctx.fillStyle = skin
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 1.4
-      ctx.beginPath()
-      ctx.ellipse(hx, hy, 5.1, 4.1, -pose.f * 0.5, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-    }
-
-    drawArm(armPose(phase, false), 'back')
-
-    // Soft shirt shadow + sculpted Shabbat button shirt
-    const shirtG = ctx.createLinearGradient(-14, -48, 16, 4)
-    shirtG.addColorStop(0, '#ebe0ca')
-    shirtG.addColorStop(0.55, '#fffcf2')
-    shirtG.addColorStop(1, '#fff6df')
-    ctx.fillStyle = shirtG
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.65
-    ctx.beginPath()
-    ctx.moveTo(-13, 5)
-    ctx.quadraticCurveTo(-15.5, -18, -11, -43)
-    ctx.quadraticCurveTo(-2, -51, 13, -43)
-    ctx.quadraticCurveTo(16.5, -20, 14, 5)
-    ctx.quadraticCurveTo(0, 7, -13, 5)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-
-    // Shirt collar & subtle button placket
-    ctx.strokeStyle = 'rgba(130, 102, 74, 0.55)'
-    ctx.lineWidth = 1.2
-    ctx.beginPath()
-    ctx.moveTo(4, -44)
-    ctx.lineTo(4, -4)
-    ctx.stroke()
-    ctx.fillStyle = '#e8dcc0'
-    for (const by of [-34, -22, -11]) {
-      ctx.beginPath()
-      ctx.arc(4, by, 1.35, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    // Folded collar wing
-    ctx.fillStyle = '#fffdf7'
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.3
-    ctx.beginPath()
-    ctx.moveTo(-3, -47)
-    ctx.lineTo(8, -46)
-    ctx.lineTo(1, -39)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-
-    // Waistband + subtle buckle
-    ctx.fillStyle = '#243463'
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.5
-    roundRectPath(ctx, -13.5, 0, 28, 10.5, 4)
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = '#e5b84b'
-    roundRectPath(ctx, 5, 2.2, 5.5, 5.8, 1.5)
-    ctx.fill()
-
-    // Neck connecting smoothly to jaw
-    ctx.fillStyle = '#ebb68c'
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.4
-    roundRectPath(ctx, -2, -56, 10, 12, 4)
-    ctx.fill()
-    ctx.stroke()
-
-    // Head (sculpted storybook child side-profile, facing right).
-    const kipLift = this.landT > 0 ? (this.landT / 0.2) * 4 : 0
-    const apex = Math.sin(jp * Math.PI)
-    const kipBob = -kipLift - apex * 2.2 + Math.sin(phase * 2) * (air > 0.5 ? 0 : 1)
-    const hdx = 3.5
-    const hdy = -68
-
-    // Chestnut nape & back curls behind head
-    ctx.fillStyle = '#5d3621'
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(hdx - 15, hdy + 8)
-    ctx.quadraticCurveTo(hdx - 23, hdy + 1, hdx - 18, hdy - 10)
-    ctx.quadraticCurveTo(hdx - 13, hdy - 21, hdx + 2, hdy - 20)
-    ctx.lineTo(hdx + 2, hdy + 12)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-
-    // Profile contour: forehead -> button nose -> smiling lips -> chin -> jaw
-    const faceG = ctx.createRadialGradient(hdx + 8, hdy - 3, 3, hdx + 2, hdy, 23)
-    faceG.addColorStop(0, '#fde0c2')
-    faceG.addColorStop(0.75, '#f4c69c')
-    faceG.addColorStop(1, '#e6ae7e')
-    ctx.fillStyle = faceG
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.65
-    ctx.beginPath()
-    ctx.moveTo(hdx - 11, hdy - 13)
-    ctx.bezierCurveTo(hdx - 2, hdy - 22, hdx + 15, hdy - 18, hdx + 16.5, hdy - 5)
-    // Cute child button nose
-    ctx.quadraticCurveTo(hdx + 21.5, hdy - 1.5, hdx + 17.2, hdy + 2.5)
-    // Gentle cheek & chin
-    ctx.bezierCurveTo(hdx + 17.8, hdy + 9, hdx + 13.5, hdy + 16.5, hdx + 3, hdy + 17.5)
-    ctx.quadraticCurveTo(hdx - 12, hdy + 17, hdx - 14.5, hdy + 3)
-    ctx.quadraticCurveTo(hdx - 15, hdy - 7, hdx - 11, hdy - 13)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-
-    // Rosy cheek glow
-    ctx.fillStyle = 'rgba(244, 118, 108, 0.36)'
-    ctx.beginPath()
-    ctx.ellipse(hdx + 8.5, hdy + 5, 4.4, 3, 0.1, 0, Math.PI * 2)
-    ctx.fill()
-
-    // Detailed ear
-    ctx.fillStyle = '#f0ba8d'
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.35
-    ctx.beginPath()
-    ctx.ellipse(hdx - 4.5, hdy + 2.5, 3.6, 5, -0.15, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.arc(hdx - 4.5, hdy + 2.5, 1.7, 0.4, Math.PI * 1.4)
-    ctx.stroke()
-
-    // Expressive eyebrow & almond eye with crisp white catchlight
-    ctx.strokeStyle = '#4e2b18'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(hdx + 6.5, hdy - 8.5)
-    ctx.quadraticCurveTo(hdx + 10.5, hdy - 10.8, hdx + 14.2, hdy - 8.2)
-    ctx.stroke()
-
+    // Comic golden stars wobbling gently after a stumble.
     if (stumbleK > 0) {
-      // Surprised wince + mouth
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 1.7
-      ctx.beginPath()
-      ctx.moveTo(hdx + 8, hdy - 4.5)
-      ctx.lineTo(hdx + 12.5, hdy - 2.2)
-      ctx.lineTo(hdx + 8, hdy + 0.2)
-      ctx.stroke()
-      ctx.fillStyle = '#b95a4a'
-      ctx.beginPath()
-      ctx.ellipse(hdx + 12.5, hdy + 9.5, 2.3, 2.5, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-    } else {
-      ctx.fillStyle = '#2d190f'
-      ctx.beginPath()
-      ctx.ellipse(hdx + 10.2, hdy - 2.2, 2.3, 3.1, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#ffffff'
-      ctx.beginPath()
-      ctx.arc(hdx + 11, hdy - 3.3, 0.95, 0, Math.PI * 2)
-      ctx.fill()
-      // Cheerful smile
-      ctx.strokeStyle = '#7e3c28'
-      ctx.lineWidth = 1.65
-      ctx.beginPath()
-      ctx.moveTo(hdx + 10.5, hdy + 8)
-      ctx.quadraticCurveTo(hdx + 14, hdy + 10.5, hdx + 15.8, hdy + 6.8)
-      ctx.stroke()
-    }
-
-    // Layered chestnut hair crown + nape + swooping bangs (no gap behind ear)
-    const hairG = ctx.createLinearGradient(hdx - 16, hdy - 22, hdx + 16, hdy - 4)
-    hairG.addColorStop(0, '#5a3420')
-    hairG.addColorStop(0.6, '#75462b')
-    hairG.addColorStop(1, '#4b2a19')
-    ctx.fillStyle = hairG
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(hdx - 11.5, hdy + 13)
-    ctx.quadraticCurveTo(hdx - 18.5, hdy + 6, hdx - 17, hdy - 6)
-    ctx.quadraticCurveTo(hdx - 16.5, hdy - 19, hdx - 1, hdy - 21)
-    ctx.quadraticCurveTo(hdx + 13, hdy - 21, hdx + 17.5, hdy - 10)
-    ctx.quadraticCurveTo(hdx + 13, hdy - 8, hdx + 8, hdy - 11.5)
-    ctx.quadraticCurveTo(hdx + 4, hdy - 7.5, hdx - 0.5, hdy - 11.5)
-    ctx.quadraticCurveTo(hdx - 4, hdy - 6, hdx - 6.5, hdy - 2)
-    ctx.quadraticCurveTo(hdx - 9, hdy + 4, hdx - 11.5, hdy + 13)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-
-    // Warm sunset highlight lock on bangs
-    ctx.strokeStyle = 'rgba(232, 168, 100, 0.48)'
-    ctx.lineWidth = 1.4
-    ctx.beginPath()
-    ctx.moveTo(hdx + 1, hdy - 16)
-    ctx.quadraticCurveTo(hdx + 8, hdy - 16.5, hdx + 13, hdy - 12.5)
-    ctx.stroke()
-
-    // Charming curling sidelock (payah) tucked gently in front of the ear
-    const payahSway = Math.sin(time * 10 + phase * 0.5) * 1.0
-    ctx.strokeStyle = '#5d3621'
-    ctx.lineWidth = 2.4
-    ctx.beginPath()
-    ctx.moveTo(hdx - 0.5, hdy - 5)
-    ctx.bezierCurveTo(
-      hdx + 1,
-      hdy + 3,
-      hdx + 2.5 + payahSway,
-      hdy + 9.5,
-      hdx - 1 + payahSway,
-      hdy + 12,
-    )
-    ctx.stroke()
-
-    // Royal-blue velvet kippah with stitched gold rim hugging crown
-    ctx.save()
-    ctx.translate(hdx - 1.5, hdy - 17.5 + kipBob)
-    ctx.rotate(-0.2)
-    const kipG = ctx.createLinearGradient(0, -8, 0, 2)
-    kipG.addColorStop(0, '#505bc9')
-    kipG.addColorStop(1, '#29328a')
-    ctx.fillStyle = kipG
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.55
-    ctx.beginPath()
-    ctx.ellipse(0, 0, 12.5, 7.6, 0, Math.PI, 0)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-    ctx.strokeStyle = '#ebbf4d'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(-11.8, -0.4)
-    ctx.lineTo(11.8, -0.4)
-    ctx.stroke()
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)'
-    ctx.beginPath()
-    ctx.ellipse(-3, -4.4, 4, 1.5, -0.25, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-
-    drawArm(armPose(phase + Math.PI, true), 'front')
-    ctx.restore()
-
-    drawLeg(frontLeg, true)
-
-    // Stars wobbling gently after a stumble.
-    if (stumbleK > 0) {
-      const hy = hipY - 68 - 25
+      const hy = -164
       for (let i = 0; i < 3; i++) {
         const a = time * 7 + (i * Math.PI * 2) / 3
-        sparkle(ctx, 8 + Math.cos(a) * 26, hy + Math.sin(a) * 7, 6, '#ffe27a', stumbleK)
+        sparkle(ctx, 8 + Math.cos(a) * 28, hy + Math.sin(a) * 7, 6.5, '#ffe27a', stumbleK)
       }
-    }
-    ctx.restore()
-
-    // Silk tzitzit trailing from shirt hem with tiny knot accents.
-    ctx.save()
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    for (let s = 0; s < 2; s++) {
-      const chain = this.tz[s]
-      ctx.beginPath()
-      ctx.moveTo(chain[0].x, chain[0].y)
-      for (let i = 1; i < chain.length; i++) ctx.lineTo(chain[i].x, chain[i].y)
-      ctx.strokeStyle = 'rgba(70, 45, 30, 0.55)'
-      ctx.lineWidth = 3.2
-      ctx.stroke()
-      ctx.strokeStyle = s === 0 ? '#fffdf6' : '#f1ecdc'
-      ctx.lineWidth = 1.8
-      ctx.stroke()
-      const tip = chain[chain.length - 1]
-      const mid = chain[Math.floor(chain.length * 0.55)]
-      ctx.fillStyle = '#fff9ea'
-      ctx.beginPath()
-      ctx.arc(mid.x, mid.y, 1.6, 0, Math.PI * 2)
-      ctx.arc(tip.x, tip.y, 1.7, 0, Math.PI * 2)
-      ctx.fill()
     }
     ctx.restore()
   }

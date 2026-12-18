@@ -3,6 +3,9 @@ import roomUrl from '../../assets/art/hanukkah-room.webp'
 import roomNightUrl from '../../assets/art/hanukkah-room-night.webp'
 import closeupWindowUrl from '../../assets/art/hanukkah-closeup-window.webp'
 import closeupDoorUrl from '../../assets/art/hanukkah-closeup-door.webp'
+import menorahUrl from '../../assets/art/hanukkah/menorah.webp'
+import matchboxUrl from '../../assets/art/hanukkah/matchbox.webp'
+import trayUrl from '../../assets/art/hanukkah/tray.webp'
 import { GameHud } from '../../components/GameHud'
 import {
   Spring1D,
@@ -54,6 +57,9 @@ const SOURCES = {
   roomNight: roomNightUrl,
   closeupWindow: closeupWindowUrl,
   closeupDoor: closeupDoorUrl,
+  menorah: menorahUrl,
+  matchbox: matchboxUrl,
+  tray: trayUrl,
 } as const
 
 const ZOOM_SECONDS = 0.65
@@ -61,7 +67,7 @@ const BURN_SECONDS = 4.2
 const BURST_LIFE = 1.05
 const SMOKE_THROTTLE_S = 0.7
 const HINT_THROTTLE_S = 0.75
-const STRIKER_ZONE = { x0: 165, x1: 260, y0: 632, y1: 724 }
+const STRIKER_ZONE = { x0: 44, x1: 274, y0: 572, y1: 724 }
 
 interface Burst {
   x: number
@@ -219,7 +225,7 @@ function hitShamashCandle(pt: Pt, spot: SpotId): boolean {
 function findClosestCupForCandle(pt: Pt, spot: SpotId): number | null {
   const layout = closeupLayout(spot)
   let bestSlot: number | null = null
-  let bestDist = 52
+  let bestDist = 40
   for (let i = 0; i < 9; i++) {
     const cup = i < 8 ? layout.cups[i] : layout.shamashCup
     const dRim = Math.hypot(pt.x - cup.x, pt.y + 10 - cup.y)
