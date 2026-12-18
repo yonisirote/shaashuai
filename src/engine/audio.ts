@@ -198,23 +198,28 @@ export function startAmbience(kind: AmbienceKind): void {
     const now = ctx.currentTime
 
     try {
-      if (kind === 'sukkah-day' || kind === 'shabbat') {
+      if (kind === 'shabbat') {
+        // Keep Run to Shul clean without periodic white-noise breeze bursts.
+        return
+      } else if (kind === 'sukkah-day') {
         spawnNoiseTo(ctx, ambienceBus, {
           at: now + 0.05,
-          dur: 2.6,
-          vol: 0.016,
-          freq: kind === 'sukkah-day' ? 620 : 480,
-          q: 0.55,
+          dur: 3.4,
+          attack: 1.1,
+          vol: 0.008,
+          freq: 420,
+          q: 0.45,
           channel: 'ambience',
         })
-        ambienceTimer = window.setTimeout(scheduleNext, 2200)
+        ambienceTimer = window.setTimeout(scheduleNext, 2400)
       } else if (kind === 'sukkah-night') {
         spawnNoiseTo(ctx, ambienceBus, {
           at: now + 0.05,
-          dur: 2.4,
-          vol: 0.012,
-          freq: 360,
-          q: 0.5,
+          dur: 3.2,
+          attack: 1.0,
+          vol: 0.007,
+          freq: 320,
+          q: 0.45,
           channel: 'ambience',
         })
         if (Math.random() < 0.72) {
@@ -230,23 +235,25 @@ export function startAmbience(kind: AmbienceKind): void {
             })
           }
         }
-        ambienceTimer = window.setTimeout(scheduleNext, 2100)
+        ambienceTimer = window.setTimeout(scheduleNext, 2200)
       } else if (kind === 'hanukkah' || kind === 'pesach') {
         spawnNoiseTo(ctx, ambienceBus, {
           at: now + 0.05,
-          dur: 2.8,
-          vol: kind === 'pesach' ? 0.01 : 0.013,
-          freq: 280,
-          q: 0.45,
+          dur: 3.6,
+          attack: 1.2,
+          vol: kind === 'pesach' ? 0.006 : 0.008,
+          freq: 260,
+          q: 0.4,
           channel: 'ambience',
         })
-        ambienceTimer = window.setTimeout(scheduleNext, 2500)
+        ambienceTimer = window.setTimeout(scheduleNext, 2600)
       } else if (kind === 'pesach-fire') {
         spawnNoiseTo(ctx, ambienceBus, {
           at: now + 0.02,
-          dur: 1.5,
-          vol: 0.024,
-          freq: 420,
+          dur: 2.0,
+          attack: 0.55,
+          vol: 0.018,
+          freq: 380,
           q: 0.45,
           channel: 'ambience',
         })
@@ -332,6 +339,7 @@ function tone(opts: Omit<ToneOpts, 'at'> & { at: number }): void {
 interface NoiseOpts {
   at: number
   dur: number
+  attack?: number
   vol?: number
   freq?: number
   q?: number
@@ -353,9 +361,10 @@ function spawnNoiseTo(c: AudioContext, dest: AudioNode, opts: NoiseOpts): void {
   filter.frequency.value = opts.freq ?? 1200
   filter.Q.value = opts.q ?? 1
 
+  const attack = Math.min(opts.attack ?? Math.min(0.02, opts.dur * 0.2), opts.dur * 0.48)
   const gain = c.createGain()
   gain.gain.setValueAtTime(0.0001, t0)
-  gain.gain.linearRampToValueAtTime(opts.vol ?? 0.1, t0 + Math.min(0.02, opts.dur * 0.2))
+  gain.gain.linearRampToValueAtTime(opts.vol ?? 0.1, t0 + attack)
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.dur)
 
   src.connect(filter).connect(gain).connect(dest)
@@ -637,7 +646,16 @@ export const sfx = {
   },
 
   shabbatStep() {
-    noise({ freq: 520, at: 0, dur: 0.04, vol: 0.018, q: 0.7, channel: 'shabbat' })
+    tone({
+      freq: 165,
+      slideTo: 92,
+      at: 0,
+      dur: 0.032,
+      attack: 0.004,
+      type: 'sine',
+      vol: 0.028,
+      channel: 'shabbat',
+    })
   },
 
   shabbatCollect() {
