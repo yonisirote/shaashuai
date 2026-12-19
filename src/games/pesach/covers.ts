@@ -34,7 +34,7 @@ const MOTION: Record<CoverKind, Motion> = {
   towelpile: 'slide',
   plate: 'plate',
   cabinet: 'door',
-  coat: 'door',
+  coat: 'slide',
   washer: 'door',
   drawer: 'drawer',
   glovebox: 'drawer',
@@ -665,6 +665,15 @@ function drawCoverSprite(
   if (sw <= 0 || sh <= 0) return
   if (STRETCH_KINDS.has(kind)) {
     ctx.drawImage(sprite, -w / 2, -h / 2, w, h)
+    if (kind === 'cabinet' || kind === 'drawer') {
+      // Warm walnut glaze + subtle inset frame so painted wood doors/drawers harmonize with dark furniture.
+      ctx.fillStyle = 'rgba(58, 30, 12, 0.24)'
+      roundRectPath(ctx, -w / 2, -h / 2, w, h, 4)
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(28, 16, 8, 0.42)'
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+    }
     return
   }
   const scale = Math.min((w * 1.12) / sw, (h * 1.14) / sh)
@@ -756,6 +765,15 @@ export function drawCoverBack(
       g.addColorStop(1, '#46555c')
       ctx.fillStyle = g
       ctx.fill()
+    } else if (m === 'lid') {
+      // Neat dark interior mouth at the container rim so rounded sprites never show a rectangular box behind them.
+      ctx.beginPath()
+      ctx.ellipse(0, y + h * 0.38, w * 0.36, h * 0.14, 0, 0, Math.PI * 2)
+      const g = ctx.createRadialGradient(0, y + h * 0.38, 2, 0, y + h * 0.38, w * 0.38)
+      g.addColorStop(0, '#140c06')
+      g.addColorStop(1, '#3b2515')
+      ctx.fillStyle = g
+      ctx.fill()
     } else {
       roundRectPath(ctx, ix, iy, iw, ih, 6)
       const g = ctx.createLinearGradient(0, iy, 0, iy + ih)
@@ -833,10 +851,13 @@ export function drawCoverFront(
 
   if (m === 'slide') {
     drawShadow()
+    const openAlpha = 1 - 0.86 * smoothstep(0.22, 1, p)
+    if (openAlpha <= 0.02) return
     ctx.save()
-    ctx.translate(dir * pc * w * 0.82, -pc * h * 0.14)
-    ctx.rotate(dir * pc * 0.45)
-    ctx.scale(1 - pc * 0.06, 1 - pc * 0.1)
+    ctx.globalAlpha *= openAlpha
+    ctx.translate(dir * pc * w * 0.56, -pc * h * 0.14)
+    ctx.rotate(dir * pc * 0.38)
+    ctx.scale(1 - pc * 0.08, 1 - pc * 0.12)
     paintCoverOrFallback(ctx, kind, w, h, col, sprite)
     ctx.restore()
     return
@@ -867,21 +888,23 @@ export function drawCoverFront(
   if (m === 'drawer') {
     drawShadow()
     const open = clamp(p, 0, 1.12)
-    const dy = open * h * 1.1
+    const dy = open * h * 0.72
+    const openAlpha = 1 - 0.58 * smoothstep(0.25, 1, p)
     ctx.save()
+    ctx.globalAlpha *= openAlpha
     ctx.translate(0, dy)
-    ctx.scale(1 + open * 0.05, 1 + open * 0.05)
+    ctx.scale(1 + open * 0.04, 1 + open * 0.04)
     paintCoverOrFallback(ctx, kind, w, h, col, sprite)
     ctx.restore()
     const sg = ctx.createLinearGradient(0, y + dy - 12, 0, y + dy)
     sg.addColorStop(0, 'rgba(0,0,0,0)')
-    sg.addColorStop(1, `rgba(0,0,0,${0.4 * clamp(open, 0, 1)})`)
+    sg.addColorStop(1, `rgba(0,0,0,${0.35 * clamp(open, 0, 1) * openAlpha})`)
     ctx.fillStyle = sg
     ctx.fillRect(x, y + dy - 12, w, 12)
     return
   }
 
-  // Lid-type: body stays put, lid tips up and slides aside.
+  // Lid-type: body stays put cleanly, lid lifts aside and fades softly so it never blocks neighboring spots.
   drawShadow()
   const open = clamp(p, 0, 1.12)
   const split = y + h * 0.36
@@ -892,15 +915,19 @@ export function drawCoverFront(
   paintCoverOrFallback(ctx, kind, w, h, col, sprite)
   ctx.restore()
 
-  ctx.save()
-  ctx.translate(dir * open * w * 0.42, -open * h * 0.52)
-  ctx.rotate(dir * open * 0.62)
-  ctx.scale(1, 1 - open * 0.22)
-  ctx.beginPath()
-  ctx.rect(x - 16, y - 28, w + 32, split - (y - 28) + 0.5)
-  ctx.clip()
-  paintCoverOrFallback(ctx, kind, w, h, col, sprite)
-  ctx.restore()
+  const lidAlpha = 1 - 0.8 * smoothstep(0.2, 1, p)
+  if (lidAlpha > 0.02) {
+    ctx.save()
+    ctx.globalAlpha *= lidAlpha
+    ctx.translate(dir * open * w * 0.34, -open * h * 0.42)
+    ctx.rotate(dir * open * 0.52)
+    ctx.scale(1, 1 - open * 0.22)
+    ctx.beginPath()
+    ctx.rect(x - 16, y - 28, w + 32, split - (y - 28) + 0.5)
+    ctx.clip()
+    paintCoverOrFallback(ctx, kind, w, h, col, sprite)
+    ctx.restore()
+  }
 }
 
 export const COVER_KIND_MOTION = MOTION

@@ -198,30 +198,10 @@ export function startAmbience(kind: AmbienceKind): void {
     const now = ctx.currentTime
 
     try {
-      if (kind === 'shabbat') {
-        // Keep Run to Shul clean without periodic white-noise breeze bursts.
+      if (kind === 'shabbat' || kind === 'sukkah-day' || kind === 'hanukkah' || kind === 'pesach') {
+        // Keep gameplay audio crisp with zero repeating white-noise background hiss.
         return
-      } else if (kind === 'sukkah-day') {
-        spawnNoiseTo(ctx, ambienceBus, {
-          at: now + 0.05,
-          dur: 3.4,
-          attack: 1.1,
-          vol: 0.008,
-          freq: 420,
-          q: 0.45,
-          channel: 'ambience',
-        })
-        ambienceTimer = window.setTimeout(scheduleNext, 2400)
       } else if (kind === 'sukkah-night') {
-        spawnNoiseTo(ctx, ambienceBus, {
-          at: now + 0.05,
-          dur: 3.2,
-          attack: 1.0,
-          vol: 0.007,
-          freq: 320,
-          q: 0.45,
-          channel: 'ambience',
-        })
         if (Math.random() < 0.72) {
           const base = now + 0.35 + Math.random() * 0.9
           for (let p = 0; p < 3; p++) {
@@ -229,45 +209,25 @@ export function startAmbience(kind: AmbienceKind): void {
               freq: 3450 + (p % 2) * 80,
               at: base + p * 0.07,
               dur: 0.04,
-              vol: 0.007,
+              vol: 0.006,
               type: 'sine',
               channel: 'ambience',
             })
           }
         }
-        ambienceTimer = window.setTimeout(scheduleNext, 2200)
-      } else if (kind === 'hanukkah' || kind === 'pesach') {
-        spawnNoiseTo(ctx, ambienceBus, {
-          at: now + 0.05,
-          dur: 3.6,
-          attack: 1.2,
-          vol: kind === 'pesach' ? 0.006 : 0.008,
-          freq: 260,
-          q: 0.4,
-          channel: 'ambience',
-        })
         ambienceTimer = window.setTimeout(scheduleNext, 2600)
       } else if (kind === 'pesach-fire') {
-        spawnNoiseTo(ctx, ambienceBus, {
-          at: now + 0.02,
-          dur: 2.0,
-          attack: 0.55,
-          vol: 0.018,
-          freq: 380,
-          q: 0.45,
-          channel: 'ambience',
-        })
         for (let k = 0; k < 3; k++) {
           spawnNoiseTo(ctx, ambienceBus, {
             at: now + 0.1 + Math.random() * 1.1,
-            dur: 0.045,
-            vol: 0.02,
-            freq: 1700 + Math.random() * 1800,
-            q: 1.5,
+            dur: 0.038,
+            vol: 0.016,
+            freq: 1800 + Math.random() * 1800,
+            q: 1.8,
             channel: 'ambience',
           })
         }
-        ambienceTimer = window.setTimeout(scheduleNext, 1300)
+        ambienceTimer = window.setTimeout(scheduleNext, 1400)
       }
     } catch {
       // Optional ambience.

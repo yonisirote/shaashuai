@@ -49,6 +49,8 @@ export interface PavilionFrame {
   images: Partial<Record<ItemId, HTMLImageElement>>
   /** Hand-painted watercolor wall panels for wood-panels, stone, bricks. */
   wallTextures?: Partial<Record<Material, HTMLImageElement>>
+  /** Hand-painted Sukkah hanging ornaments for night finale (drawn inside pavilion). */
+  ornaments?: { pomegranate?: HTMLImageElement; etrog?: HTMLImageElement }
   time: number
   /** 0 day … 1 night. */
   night: number
@@ -334,39 +336,33 @@ function drawSchachBay(
   img: HTMLImageElement | undefined,
   age: number,
   time: number,
-  night: number,
 ): void {
   const idx = Number(slot.id.split('-')[1])
   const s = popScale(age)
   const alpha = Math.min(1, age / 0.18)
-  const sway = Math.sin(time * 0.8 + idx * 1.3) * 0.012
-  const w = 186
+  const sway = Math.sin(time * 0.8 + idx * 1.3) * 0.01
+  const w = 156
   const h = (w * SPRITE_H) / SPRITE_W
   ctx.save()
   ctx.globalAlpha = alpha
   if (img) {
-    // Rich horizontal overlapping layers spanning bay rafters seamlessly
+    // Lush horizontal overlapping bundles resting cleanly atop the roof rafters & front beam
     const layers: Array<[number, number, number, number]> = [
-      [-24, 3, -0.14, 0.94],
-      [24, 2, 0.12, 0.95],
-      [0, -5, idx % 2 ? 0.05 : -0.05, 1.02],
+      [-22, 4, -0.1, 0.92],
+      [22, 3, 0.09, 0.93],
+      [0, -4, idx % 2 ? 0.04 : -0.04, 0.98],
     ]
     for (const [dx, dy, rot, sc] of layers) {
       ctx.save()
-      ctx.translate(slot.cx + dx, slot.cy + 14 + dy)
+      ctx.translate(slot.cx + dx, slot.cy + 2 + dy)
       ctx.rotate(rot + sway)
-      ctx.scale(sc * s, sc * s)
+      ctx.scale(sc * s, sc * s * 0.78)
       ctx.drawImage(img, -w / 2, -h / 2, w, h)
       ctx.restore()
     }
   } else {
     ctx.fillStyle = ITEM_BY_ID[itemId].valid ? '#5b7a3a' : '#888'
     roundRectPath(ctx, slot.cx - 52, slot.cy - 22, 104, 44, 14)
-    ctx.fill()
-  }
-  if (night > 0) {
-    ctx.fillStyle = `rgba(14, 18, 48, ${0.3 * night})`
-    roundRectPath(ctx, slot.cx - 55, slot.cy - 26, 110, 52, 14)
     ctx.fill()
   }
   ctx.restore()
@@ -437,25 +433,32 @@ export function drawPavilion(ctx: CanvasRenderingContext2D, f: PavilionFrame): v
     const item = f.slots[slot.id]
     if (item) drawSchachShadow(ctx, slot, f.time)
   }
+
+  // Interior finale garlands, paper chains, and warm interior glow hang INSIDE the sukkah
+  // (behind the front posts, front beam, and schach canopy).
+  if (f.night > 0.01) {
+    drawInteriorFinale(ctx, f.time, f.night, f.ornaments)
+  }
+
   for (const slot of ROOF_SLOTS) {
     if (f.slots[slot.id]) continue
     drawSlotOutline(ctx, slot, f.time, f.dragRole === 'schach' ? 1 : 0)
   }
 
-  // front beam + front posts
-  drawBeam(ctx, 205, 256, 655, 256, 15)
-  for (const slot of ROOF_SLOTS) {
-    const item = f.slots[slot.id] as ItemId | null | undefined
-    if (item) drawSchachBay(ctx, slot, item, f.images[item], f.ages[slot.id] ?? 1, f.time, f.night)
-  }
-  drawPost(ctx, 220, 246, GROUND_Y + 4, 16)
-  drawPost(ctx, 640, 246, GROUND_Y + 4, 16)
-  // post foot plates
+  // Front posts & foot plates sit cleanly beneath the front beam and schach canopy.
+  drawPost(ctx, 220, 254, GROUND_Y + 4, 16)
+  drawPost(ctx, 640, 254, GROUND_Y + 4, 16)
   ctx.fillStyle = 'rgba(60, 40, 24, 0.7)'
   for (const px of [220, 640]) {
     ctx.beginPath()
     ctx.ellipse(px, GROUND_Y + 5, 15, 5, 0, 0, Math.PI * 2)
     ctx.fill()
+  }
+  // Front top beam rests on the front posts; schach drapes naturally over the top.
+  drawBeam(ctx, 205, 256, 655, 256, 15)
+  for (const slot of ROOF_SLOTS) {
+    const item = f.slots[slot.id] as ItemId | null | undefined
+    if (item) drawSchachBay(ctx, slot, item, f.images[item], f.ages[slot.id] ?? 1, f.time)
   }
 }
 
@@ -478,15 +481,13 @@ export function drawBalconyWarning(ctx: CanvasRenderingContext2D, time: number, 
   ctx.restore()
 }
 
-/** Night finale decorations: glow, lights, paper chains, hanging fruit. */
-export function drawFinale(
+/** Interior night finale decorations (glow, paper chains, hanging fruit inside the sukkah). */
+function drawInteriorFinale(
   ctx: CanvasRenderingContext2D,
   time: number,
   night: number,
   ornaments?: { pomegranate?: HTMLImageElement; etrog?: HTMLImageElement },
 ): void {
-  if (night <= 0.01) return
-
   // warm interior glow
   drawSpriteGlow(ctx, 430, 420, 250, 'amber', 0.55 * night)
   drawSpriteGlow(ctx, 430, 340, 160, 'gold', 0.4 * night)
@@ -496,7 +497,7 @@ export function drawFinale(
   ctx.save()
   ctx.globalAlpha = night
   for (let c = 0; c < 6; c++) {
-    const x0 = 250 + c * 62
+    const x0 = 278 + c * 58
     const sw = Math.sin(time * 1.1 + c * 1.7) * 3
     const links = 4 + (c % 3)
     for (let i = 0; i < links; i++) {
@@ -510,21 +511,21 @@ export function drawFinale(
     }
   }
 
-  // pomegranate / etrog garland
-  for (let i = 0; i < 7; i++) {
-    const gx = 262 + i * 54
+  // pomegranate / etrog garland hanging inside under the back/interior rafters
+  for (let i = 0; i < 6; i++) {
+    const gx = 300 + i * 52
     const sw = Math.sin(time * 1.3 + i * 0.9) * 2.5
-    const gy = 342 + (i % 3) * 18
+    const gy = 336 + (i % 3) * 16
     ctx.strokeStyle = 'rgba(70, 48, 24, 0.7)'
     ctx.lineWidth = 1.3
     ctx.beginPath()
-    ctx.moveTo(gx, 292)
+    ctx.moveTo(gx, 286)
     ctx.lineTo(gx + sw, gy + 6)
     ctx.stroke()
     const pom = i % 2 === 0
     const spr = pom ? ornaments?.pomegranate : ornaments?.etrog
     if (spr && spr.complete && spr.naturalWidth > 0) {
-      const dh = 42
+      const dh = 40
       const dw = dh * (spr.naturalWidth / spr.naturalHeight)
       ctx.save()
       ctx.translate(gx + sw, gy)
@@ -540,12 +541,21 @@ export function drawFinale(
     }
   }
   ctx.restore()
+}
+
+/** Exterior night finale festoon string lights draped cleanly along the front eave. */
+export function drawFinale(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  night: number,
+): void {
+  if (night <= 0.01) return
 
   // festoon string lights along eaves
   const spans: FestoonSpan[] = [
-    { x1: 205, y1: 262, x2: 430, y2: 262, sag: 26 + Math.sin(time * 0.9) * 3, bulbs: 7 },
-    { x1: 430, y1: 262, x2: 655, y2: 262, sag: 26 + Math.sin(time * 0.9 + 1.4) * 3, bulbs: 7 },
-    { x1: 300, y1: 292, x2: 555, y2: 292, sag: 34 + Math.sin(time * 0.8 + 0.6) * 3, bulbs: 8 },
+    { x1: 212, y1: 262, x2: 430, y2: 262, sag: 24 + Math.sin(time * 0.9) * 3, bulbs: 7 },
+    { x1: 430, y1: 262, x2: 648, y2: 262, sag: 24 + Math.sin(time * 0.9 + 1.4) * 3, bulbs: 7 },
+    { x1: 300, y1: 292, x2: 555, y2: 292, sag: 30 + Math.sin(time * 0.8 + 0.6) * 3, bulbs: 8 },
   ]
   drawFestoonLights(ctx, spans, time, night)
 
@@ -553,8 +563,8 @@ export function drawFinale(
   const kinds = ['crimson', 'emerald', 'blue', 'gold'] as const
   for (let i = 0; i < 10; i++) {
     const t = (i + 0.5) / 10
-    const bx = 205 + t * 450
-    const by = 262 + Math.sin(t * Math.PI) * 28 + 10
+    const bx = 212 + t * 436
+    const by = 262 + Math.sin(t * Math.PI) * 26 + 10
     const tw = 0.7 + 0.3 * Math.sin(time * 2.4 + i * 1.6)
     drawSpriteGlow(ctx, bx, by, 20, kinds[i % kinds.length], 0.5 * night * tw)
   }

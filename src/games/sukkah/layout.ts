@@ -58,10 +58,10 @@ export const SLOT_BY_ID: Readonly<Record<string, SlotDef>> = Object.fromEntries(
 /** The whole pavilion footprint (invalid junk dropped here is rejected). */
 export const PAVILION_RECT: Rect = { x: 195, y: 195, w: 470, h: 345 }
 
-/** Balcony overhang up high + its cast shadow on the patio below. */
+/** Balcony overhang up high + its cast shadow on the patio below (clear of the yard row). */
 export const BALCONY_SHADOW: readonly Rect[] = [
   { x: 735, y: 30, w: 330, h: 225 },
-  { x: 580, y: 500, w: 460, h: 200 },
+  { x: 645, y: 495, w: 395, h: 96 },
 ]
 
 export function inRect(r: Rect, x: number, y: number): boolean {

@@ -97,7 +97,7 @@ export const MENORAH_START: Pt = { x: 142, y: 428 }
 export const MENORAH_ROOM_SCALE = 0.34
 
 /** Left jamb of the doorway as seen from inside the room (the entrant's right). */
-export const MEZUZAH_ROOM: Pt = { x: 537, y: 340 }
+export const MEZUZAH_ROOM: Pt = { x: 540, y: 336 }
 /** Porch stool just outside the threshold (entrant's left). */
 export const STOOL_ROOM: Pt = { x: 678, y: 548 }
 
@@ -151,8 +151,8 @@ export const WINDOW_PANES: readonly Rect[] = [
 ]
 export const GLASS_WINDOW: Rect = { x: 165, y: 52, w: 950, h: 536 }
 export const GLASS_DOOR: Rect = { x: 75, y: 0, w: 810, h: 550 }
-/** Mezuzah on the left jamb in the door close-up. */
-export const MEZUZAH_CLOSEUP: Pt = { x: 40, y: 262 }
+/** Mezuzah on the upper third of the left jamb in the door close-up (above the strike plate). */
+export const MEZUZAH_CLOSEUP: Pt = { x: 40, y: 214 }
 
 /** Drawn dimensions of the painted brass Hanukkiah in closeup world units. */
 export const MENORAH_DRAW_W = 408

@@ -788,8 +788,8 @@ export class ShabbatRenderer {
     const baseY = GROUND_Y - pedH
     drawSpriteGlow(ctx, x, baseY - vis * 0.5, 70 + vis * 0.5, 'blue', bumped ? 0.12 : 0.2 + 0.05 * Math.sin(time * 3 + f.x))
     if (img) {
-      const dh = vis / 0.76
-      drawSprite(ctx, img, x, baseY + dh * 0.1, { h: dh, anchorY: 1, alpha: bumped ? 0.82 : 1 })
+      const dh = vis / 0.8
+      drawSprite(ctx, img, x, baseY + dh * 0.06, { h: dh, anchorY: 1, alpha: bumped ? 0.82 : 1 })
     }
   }
 

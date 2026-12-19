@@ -711,7 +711,7 @@ export function drawRoomScene(
   ctx.restore()
 
   // Mezuzah on the doorway jamb that is the entrant's right (viewer's left).
-  drawMezuzah(ctx, MEZUZAH_ROOM.x, MEZUZAH_ROOM.y, 1, images.mezuzah)
+  drawMezuzah(ctx, MEZUZAH_ROOM.x, MEZUZAH_ROOM.y, 0.84, images.mezuzah)
   // Porch stool just outside the threshold.
   drawStool(ctx, STOOL_ROOM.x, STOOL_ROOM.y, 0.85, '#a8723a', images.stool)
 
@@ -1154,13 +1154,12 @@ const NEIGHBORS_WINDOW: readonly Neighbor[] = [
 ]
 
 const NEIGHBORS_DOOR: readonly Neighbor[] = [
-  { x: 190, h: 150, delay: 0.0, from: -60, child: false },
-  { x: 262, h: 92, delay: 0.1, from: -60, child: true },
-  { x: 366, h: 156, delay: 0.2, from: -60, child: false },
-  { x: 450, h: 96, delay: 0.3, from: -50, child: true },
-  { x: 560, h: 150, delay: 0.15, from: 60, child: false },
-  { x: 650, h: 94, delay: 0.35, from: 60, child: true },
-  { x: 742, h: 154, delay: 0.05, from: 60, child: false },
+  { x: 175, h: 146, delay: 0.0, from: -60, child: false },
+  { x: 252, h: 90, delay: 0.1, from: -60, child: true },
+  { x: 356, h: 152, delay: 0.2, from: -60, child: false },
+  { x: 448, h: 94, delay: 0.3, from: -50, child: true },
+  { x: 548, h: 148, delay: 0.15, from: 60, child: false },
+  { x: 632, h: 92, delay: 0.35, from: 60, child: true },
 ]
 
 function drawNeighbors(

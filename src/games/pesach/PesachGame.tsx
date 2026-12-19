@@ -771,21 +771,40 @@ export default function PesachGame() {
       })
     }
 
-    const drawSpot = (spot: DealtSpot, st: SpotState, index: number, roomIdx: number) => {
-      const p = st.open.value
-      const variant = index + roomIdx
-      const dir = spot.x >= 640 ? 1 : -1
-      const coverSprite = imagesRef.current[`cover:${spot.kind}` as keyof typeof imagesRef.current]
-      ctx.save()
-      ctx.translate(spot.x, spot.y)
-      drawCoverBack(ctx, spot.kind, spot.w, spot.h, p, variant, coverSprite)
-
-      if (!g.sweep || g.sweep.spot !== index) {
-        drawSpotFood(spot, st, p, null)
+    const renderSpots = (roomIdx: number) => {
+      // Layer 1: all cover backs (plates, cavities, dusty patches)
+      g.deal.forEach((spot, i) => {
+        const st = g.states[i]
+        const coverSprite = imagesRef.current[`cover:${spot.kind}` as keyof typeof imagesRef.current]
+        ctx.save()
+        ctx.translate(spot.x, spot.y)
+        drawCoverBack(ctx, spot.kind, spot.w, spot.h, st.open.value, i + roomIdx, coverSprite)
+        ctx.restore()
+      })
+      // Layer 2: all covers (opened covers first so closed covers & revealed foods are never obscured)
+      for (const drawOpened of [true, false]) {
+        g.deal.forEach((spot, i) => {
+          const st = g.states[i]
+          const isOpen = st.open.value > 0.05
+          if (isOpen !== drawOpened) return
+          const dir = spot.x >= 640 ? 1 : -1
+          const coverSprite = imagesRef.current[`cover:${spot.kind}` as keyof typeof imagesRef.current]
+          ctx.save()
+          ctx.translate(spot.x, spot.y)
+          drawCoverFront(ctx, spot.kind, spot.w, spot.h, st.open.value, i + roomIdx, dir, coverSprite)
+          ctx.restore()
+        })
       }
-
-      drawCoverFront(ctx, spot.kind, spot.w, spot.h, p, variant, dir, coverSprite)
-      ctx.restore()
+      // Layer 3: all revealed foods sit cleanly above opened covers so nothing blocks tapping them
+      g.deal.forEach((spot, i) => {
+        if (g.sweep && g.sweep.spot === i) return
+        const st = g.states[i]
+        if (!spot.food || st.open.value <= 0.05) return
+        ctx.save()
+        ctx.translate(spot.x, spot.y)
+        drawSpotFood(spot, st, st.open.value, null)
+        ctx.restore()
+      })
     }
 
     const render = (time: number) => {
@@ -816,7 +835,7 @@ export default function PesachGame() {
         if (g.phase === 'search') {
           ctx.save()
           ctx.globalAlpha = g.prevRoom !== null ? easeOutCubic(g.fade) : 1
-          g.deal.forEach((s, i) => drawSpot(s, g.states[i], i, g.roomIndex))
+          renderSpots(g.roomIndex)
           if (g.sweep) {
             const sw = g.sweep
             const spot = g.deal[sw.spot]

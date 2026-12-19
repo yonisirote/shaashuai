@@ -402,15 +402,16 @@ export default function SukkahGame() {
           stone: imgs['wall:stone'],
           bricks: imgs['wall:bricks'],
         },
+        ornaments: {
+          pomegranate: imgs['orn:pomegranate'],
+          etrog: imgs['orn:etrog'],
+        },
         time: t,
         night: nightRef.current,
         dragRole: dragItem?.role ?? null,
       })
       drawBalconyWarning(ctx, t, warnRef.current)
-      drawFinale(ctx, t, nightRef.current, {
-        pomegranate: imgs['orn:pomegranate'],
-        etrog: imgs['orn:etrog'],
-      })
+      drawFinale(ctx, t, nightRef.current)
 
       // yard items (held item last)
       const items = itemsRef.current
