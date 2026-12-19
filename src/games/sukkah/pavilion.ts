@@ -47,6 +47,8 @@ export interface PavilionFrame {
   /** Seconds since each slot was filled (for the settle pop). */
   ages: Readonly<Record<string, number>>
   images: Partial<Record<ItemId, HTMLImageElement>>
+  /** Hand-painted watercolor wall panels for wood-panels, stone, bricks. */
+  wallTextures?: Partial<Record<Material, HTMLImageElement>>
   time: number
   /** 0 day … 1 night. */
   night: number
@@ -250,10 +252,20 @@ function drawSlotOutline(
   ctx.restore()
 }
 
-function drawWall(ctx: CanvasRenderingContext2D, slot: SlotDef, itemId: string, age: number, night: number): void {
+function drawWall(
+  ctx: CanvasRenderingContext2D,
+  slot: SlotDef,
+  itemId: string,
+  age: number,
+  night: number,
+  painted?: HTMLImageElement,
+): void {
   const q = WALL_QUADS[slot.id]
   const material = itemId as Material
-  const tex = getTexture(material)
+  const usePainted = painted && painted.complete && painted.naturalWidth > 0
+  const texSrc: CanvasImageSource = usePainted ? painted : getTexture(material).canvas
+  const srcW = usePainted ? painted.naturalWidth : TEX_W
+  const srcH = usePainted ? painted.naturalHeight : TEX_H
   let minX = Infinity
   let maxX = -Infinity
   let minY = Infinity
@@ -272,10 +284,11 @@ function drawWall(ctx: CanvasRenderingContext2D, slot: SlotDef, itemId: string, 
   const bw = maxX - minX
   const bh = maxY - minY
   if (slot.id === 'wall-back') {
-    ctx.drawImage(tex.canvas, minX, minY, bw, bh)
+    ctx.drawImage(texSrc, minX, minY, bw, bh)
   } else {
     // squash texture so coursing follows the perspective slope
-    ctx.drawImage(tex.canvas, 40, 0, TEX_W - 80, TEX_H, minX, minY, bw, bh)
+    const inset = Math.round(srcW * 0.1)
+    ctx.drawImage(texSrc, inset, 0, srcW - inset * 2, srcH, minX, minY, bw, bh)
   }
   // face shading
   ctx.fillStyle = `rgba(30, 18, 10, ${WALL_SHADE[slot.id]})`
@@ -399,7 +412,9 @@ export function drawPavilion(ctx: CanvasRenderingContext2D, f: PavilionFrame): v
   for (const id of ['wall-back', 'wall-left', 'wall-right']) {
     const slot = WALL_SLOTS.find((s) => s.id === id)
     const item = f.slots[id]
-    if (slot && item) drawWall(ctx, slot, item, f.ages[id] ?? 1, f.night)
+    if (slot && item) {
+      drawWall(ctx, slot, item, f.ages[id] ?? 1, f.night, f.wallTextures?.[item as Material])
+    }
   }
 
   // side beams
@@ -464,7 +479,12 @@ export function drawBalconyWarning(ctx: CanvasRenderingContext2D, time: number, 
 }
 
 /** Night finale decorations: glow, lights, paper chains, hanging fruit. */
-export function drawFinale(ctx: CanvasRenderingContext2D, time: number, night: number): void {
+export function drawFinale(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  night: number,
+  ornaments?: { pomegranate?: HTMLImageElement; etrog?: HTMLImageElement },
+): void {
   if (night <= 0.01) return
 
   // warm interior glow
@@ -494,26 +514,29 @@ export function drawFinale(ctx: CanvasRenderingContext2D, time: number, night: n
   for (let i = 0; i < 7; i++) {
     const gx = 262 + i * 54
     const sw = Math.sin(time * 1.3 + i * 0.9) * 2.5
-    const gy = 360 + (i % 3) * 18
+    const gy = 342 + (i % 3) * 18
     ctx.strokeStyle = 'rgba(70, 48, 24, 0.7)'
     ctx.lineWidth = 1.3
     ctx.beginPath()
     ctx.moveTo(gx, 292)
-    ctx.lineTo(gx + sw, gy)
+    ctx.lineTo(gx + sw, gy + 6)
     ctx.stroke()
     const pom = i % 2 === 0
-    ctx.fillStyle = pom ? '#c43a3f' : '#e8d65a'
-    ctx.beginPath()
-    if (pom) ctx.arc(gx + sw, gy + 9, 9, 0, Math.PI * 2)
-    else ctx.ellipse(gx + sw, gy + 10, 7, 11, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
-    ctx.beginPath()
-    ctx.ellipse(gx + sw - 3, gy + 5, 2.5, 4, 0.4, 0, Math.PI * 2)
-    ctx.fill()
-    if (pom) {
-      ctx.fillStyle = '#7a1e22'
-      ctx.fillRect(gx + sw - 3, gy - 1, 6, 3)
+    const spr = pom ? ornaments?.pomegranate : ornaments?.etrog
+    if (spr && spr.complete && spr.naturalWidth > 0) {
+      const dh = 42
+      const dw = dh * (spr.naturalWidth / spr.naturalHeight)
+      ctx.save()
+      ctx.translate(gx + sw, gy)
+      ctx.rotate(sw * 0.03)
+      ctx.drawImage(spr, -dw * 0.5, 0, dw, dh)
+      ctx.restore()
+    } else {
+      ctx.fillStyle = pom ? '#c43a3f' : '#e8d65a'
+      ctx.beginPath()
+      if (pom) ctx.arc(gx + sw, gy + 14, 9, 0, Math.PI * 2)
+      else ctx.ellipse(gx + sw, gy + 15, 7, 11, 0, 0, Math.PI * 2)
+      ctx.fill()
     }
   }
   ctx.restore()

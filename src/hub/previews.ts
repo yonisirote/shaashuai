@@ -14,6 +14,7 @@ import {
 
 import sukkahDay from '../assets/art/sukkah-day.webp'
 import sukkahPalm from '../assets/art/sukkah/palm.webp'
+import sukkahWallWood from '../assets/art/sukkah/wall-wood-panels.webp'
 import hanukkahNight from '../assets/art/hanukkah-room-night.webp'
 import hanukkahMenorah from '../assets/art/hanukkah/menorah.webp'
 import pesachLiving from '../assets/art/pesach/room-01-living.webp'
@@ -48,7 +49,7 @@ export interface PreviewState {
 }
 
 const PREVIEW_SOURCES: Record<PreviewKind, Record<string, string>> = {
-  sukkah: { bg: sukkahDay, palm: sukkahPalm },
+  sukkah: { bg: sukkahDay, palm: sukkahPalm, wall: sukkahWallWood },
   hanukkah: { bg: hanukkahNight, menorah: hanukkahMenorah },
   pesach: { bg: pesachLiving, bread: pesachBread, matzah: pesachMatzah },
   shabbat: SHABBAT_SOURCES,
@@ -113,19 +114,15 @@ export function drawSukkahPreview(
 
   softGroundShadow(ctx, cx + 10, ground + 2, 100)
 
-  // back wall: cedar planks
-  const wallG = ctx.createLinearGradient(0, top, 0, ground)
-  wallG.addColorStop(0, '#8d6035')
-  wallG.addColorStop(1, '#b98a52')
-  ctx.fillStyle = wallG
-  ctx.fillRect(cx - 70, top, 140, ground - top - 8)
-  ctx.strokeStyle = 'rgba(70, 42, 20, 0.5)'
-  ctx.lineWidth = 1
-  for (let i = 1; i < 8; i++) {
-    ctx.beginPath()
-    ctx.moveTo(cx - 70 + i * 17.5, top)
-    ctx.lineTo(cx - 70 + i * 17.5, ground - 8)
-    ctx.stroke()
+  // back wall: hand-painted cedar planks
+  if (imgs.wall && imgs.wall.complete && imgs.wall.naturalWidth > 0) {
+    ctx.drawImage(imgs.wall, cx - 70, top, 140, ground - top - 8)
+  } else {
+    const wallG = ctx.createLinearGradient(0, top, 0, ground)
+    wallG.addColorStop(0, '#8d6035')
+    wallG.addColorStop(1, '#b98a52')
+    ctx.fillStyle = wallG
+    ctx.fillRect(cx - 70, top, 140, ground - top - 8)
   }
 
   const shade = ctx.createLinearGradient(0, top, 0, top + 40)

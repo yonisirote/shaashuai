@@ -644,6 +644,51 @@ function paintLidKind(
 // Back layer: interior / dusty surface revealed as the cover opens.
 // ---------------------------------------------------------------------------
 
+const STRETCH_KINDS = new Set<CoverKind>([
+  'cabinet',
+  'drawer',
+  'glovebox',
+  'floormat',
+  'washer',
+  'plate',
+])
+
+function drawCoverSprite(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLImageElement,
+  kind: CoverKind,
+  w: number,
+  h: number,
+): void {
+  const sw = sprite.naturalWidth || sprite.width
+  const sh = sprite.naturalHeight || sprite.height
+  if (sw <= 0 || sh <= 0) return
+  if (STRETCH_KINDS.has(kind)) {
+    ctx.drawImage(sprite, -w / 2, -h / 2, w, h)
+    return
+  }
+  const scale = Math.min((w * 1.12) / sw, (h * 1.14) / sh)
+  const dw = sw * scale
+  const dh = sh * scale
+  // Bottom-align inside the spot box so objects rest flush on shelves, floors, and tables.
+  ctx.drawImage(sprite, -dw / 2, h / 2 - dh, dw, dh)
+}
+
+function paintCoverOrFallback(
+  ctx: CanvasRenderingContext2D,
+  kind: CoverKind,
+  w: number,
+  h: number,
+  col: Pal,
+  sprite?: HTMLImageElement,
+): void {
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    drawCoverSprite(ctx, sprite, kind, w, h)
+    return
+  }
+  paintSurface(ctx, kind, w, h, col)
+}
+
 export function drawCoverBack(
   ctx: CanvasRenderingContext2D,
   kind: CoverKind,
@@ -651,6 +696,7 @@ export function drawCoverBack(
   h: number,
   progress: number,
   variant = 0,
+  sprite?: HTMLImageElement,
 ): void {
   const p = clamp(progress, 0, 1)
   const m = MOTION[kind]
@@ -658,25 +704,28 @@ export function drawCoverBack(
   const y = -h / 2
   ctx.save()
   if (m === 'plate') {
-    // Plate is always present beneath the cloche.
-    const g = ctx.createLinearGradient(0, y, 0, y + h)
-    g.addColorStop(0, '#fffdf6')
-    g.addColorStop(1, '#d8c9a6')
     ctx.fillStyle = 'rgba(30,18,10,0.28)'
     ctx.beginPath()
-    ctx.ellipse(0, h * 0.2, w * 0.56, h * 0.36, 0, 0, Math.PI * 2)
+    ctx.ellipse(0, h * 0.24, w * 0.56, h * 0.34, 0, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = g
-    ctx.beginPath()
-    ctx.ellipse(0, h * 0.1, w * 0.54, h * 0.4, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = '#a89870'
-    ctx.lineWidth = 1.6
-    ctx.stroke()
-    ctx.fillStyle = 'rgba(190,170,130,0.55)'
-    ctx.beginPath()
-    ctx.ellipse(0, h * 0.12, w * 0.36, h * 0.26, 0, 0, Math.PI * 2)
-    ctx.fill()
+    if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+      ctx.drawImage(sprite, -w * 0.62, -h * 0.34, w * 1.24, h * 0.92)
+    } else {
+      const g = ctx.createLinearGradient(0, y, 0, y + h)
+      g.addColorStop(0, '#fffdf6')
+      g.addColorStop(1, '#d8c9a6')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.ellipse(0, h * 0.1, w * 0.54, h * 0.4, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#a89870'
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(190,170,130,0.55)'
+      ctx.beginPath()
+      ctx.ellipse(0, h * 0.12, w * 0.36, h * 0.26, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
   } else if (m === 'slide') {
     // Dusty patch of surface under the lifted cloth/cushion.
     const a = smoothstep(0, 0.35, p)
@@ -737,6 +786,7 @@ export function drawCoverFront(
   progress: number,
   variant = 0,
   dir = 1,
+  sprite?: HTMLImageElement,
 ): void {
   const m = MOTION[kind]
   const p = progress
@@ -787,7 +837,7 @@ export function drawCoverFront(
     ctx.translate(dir * pc * w * 0.82, -pc * h * 0.14)
     ctx.rotate(dir * pc * 0.45)
     ctx.scale(1 - pc * 0.06, 1 - pc * 0.1)
-    paintSurface(ctx, kind, w, h, col)
+    paintCoverOrFallback(ctx, kind, w, h, col, sprite)
     ctx.restore()
     return
   }
@@ -800,7 +850,7 @@ export function drawCoverFront(
     ctx.transform(Math.max(0.06, 1 - open * 0.92), 0, 0, 1, 0, 0)
     ctx.translate(-x, 0)
     ctx.translate(0, -open * 2)
-    paintSurface(ctx, kind, w, h, col)
+    paintCoverOrFallback(ctx, kind, w, h, col, sprite)
     ctx.fillStyle = `rgba(10,6,3,${0.42 * clamp(open, 0, 1)})`
     roundRectPath(ctx, x, y, w, h, 7)
     ctx.fill()
@@ -821,7 +871,7 @@ export function drawCoverFront(
     ctx.save()
     ctx.translate(0, dy)
     ctx.scale(1 + open * 0.05, 1 + open * 0.05)
-    paintSurface(ctx, kind, w, h, col)
+    paintCoverOrFallback(ctx, kind, w, h, col, sprite)
     ctx.restore()
     const sg = ctx.createLinearGradient(0, y + dy - 12, 0, y + dy)
     sg.addColorStop(0, 'rgba(0,0,0,0)')
@@ -834,12 +884,12 @@ export function drawCoverFront(
   // Lid-type: body stays put, lid tips up and slides aside.
   drawShadow()
   const open = clamp(p, 0, 1.12)
-  const split = y + h * 0.38
+  const split = y + h * 0.36
   ctx.save()
   ctx.beginPath()
-  ctx.rect(x - 10, split - 0.5, w + 20, h)
+  ctx.rect(x - 16, split - 0.5, w + 32, h + 20)
   ctx.clip()
-  paintSurface(ctx, kind, w, h, col)
+  paintCoverOrFallback(ctx, kind, w, h, col, sprite)
   ctx.restore()
 
   ctx.save()
@@ -847,9 +897,9 @@ export function drawCoverFront(
   ctx.rotate(dir * open * 0.62)
   ctx.scale(1, 1 - open * 0.22)
   ctx.beginPath()
-  ctx.rect(x - 10, y - 24, w + 20, split - (y - 24) + 0.5)
+  ctx.rect(x - 16, y - 28, w + 32, split - (y - 28) + 0.5)
   ctx.clip()
-  paintSurface(ctx, kind, w, h, col)
+  paintCoverOrFallback(ctx, kind, w, h, col, sprite)
   ctx.restore()
 }
 

@@ -13,6 +13,7 @@ import hillsUrl from '../../assets/art/shabbat-hills.webp'
 import homesUrl from '../../assets/art/shabbat-homes.webp'
 import shulUrl from '../../assets/art/shabbat-shul.webp'
 import boySheetUrl from '../../assets/art/shabbat/boy-sheet.webp'
+import lampUrl from '../../assets/art/shabbat/lamp.webp'
 import challahUrl from '../../assets/art/shabbat/challah.webp'
 import candlesUrl from '../../assets/art/shabbat/candles.webp'
 import kiddushUrl from '../../assets/art/shabbat/kiddush.webp'
@@ -40,6 +41,7 @@ export const ART_SOURCES = {
   homes: homesUrl,
   shul: shulUrl,
   boy: boySheetUrl,
+  lamp: lampUrl,
   challah: challahUrl,
   candles: candlesUrl,
   kiddush: kiddushUrl,
@@ -555,7 +557,7 @@ export class ShabbatRenderer {
     }
 
     this.drawWallAndPavement(ctx, bounds, cam, progress)
-    this.drawLamps(ctx, bounds, cam, progress)
+    this.drawLamps(ctx, bounds, cam, progress, frame.images.lamp)
     this.drawShul(ctx, frame)
     this.drawFeatures(ctx, frame)
     this.drawBoy(ctx, frame)
@@ -680,17 +682,30 @@ export class ShabbatRenderer {
     }
   }
 
-  private drawLamps(ctx: CanvasRenderingContext2D, b: WorldBounds, cam: number, p: number): void {
+  private drawLamps(
+    ctx: CanvasRenderingContext2D,
+    b: WorldBounds,
+    cam: number,
+    p: number,
+    lampSprite?: HTMLImageElement,
+  ): void {
     if (!this.lamp || !this.cone) return
+    const useSprite = lampSprite && lampSprite.complete && lampSprite.naturalWidth > 0
+    const drawH = LAMP_H + 14
+    const drawW = useSprite ? drawH * (lampSprite.naturalWidth / lampSprite.naturalHeight) : LAMP_W
     const lit = 0.3 + 0.7 * smoothstep(0.2, 0.85, p)
     const scroll = cam * LAMP_FACTOR
     const first = Math.floor((scroll + b.minX - 200) / LAMP_SPACING)
     const last = Math.ceil((scroll + b.maxX + 200) / LAMP_SPACING)
     for (let n = first; n <= last; n++) {
       const x = n * LAMP_SPACING + 300 - scroll
-      const top = SIDEWALK_Y + 6 - LAMP_H
-      ctx.drawImage(this.lamp, x - LAMP_W / 2, top, LAMP_W, LAMP_H)
-      const ly = top + 48
+      const top = SIDEWALK_Y + 8 - drawH
+      if (useSprite) {
+        ctx.drawImage(lampSprite, x - drawW / 2, top, drawW, drawH)
+      } else {
+        ctx.drawImage(this.lamp, x - LAMP_W / 2, SIDEWALK_Y + 6 - LAMP_H, LAMP_W, LAMP_H)
+      }
+      const ly = top + (useSprite ? drawH * 0.2 : 48)
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
       ctx.globalAlpha = lit * 0.8

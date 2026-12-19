@@ -6,6 +6,12 @@ import closeupDoorUrl from '../../assets/art/hanukkah-closeup-door.webp'
 import menorahUrl from '../../assets/art/hanukkah/menorah.webp'
 import matchboxUrl from '../../assets/art/hanukkah/matchbox.webp'
 import trayUrl from '../../assets/art/hanukkah/tray.webp'
+import mezuzahUrl from '../../assets/art/hanukkah/mezuzah.webp'
+import stoolUrl from '../../assets/art/hanukkah/stool.webp'
+import neighborDadUrl from '../../assets/art/hanukkah/neighbor-dad.webp'
+import neighborMomUrl from '../../assets/art/hanukkah/neighbor-mom.webp'
+import neighborBoyUrl from '../../assets/art/hanukkah/neighbor-boy.webp'
+import neighborGirlUrl from '../../assets/art/hanukkah/neighbor-girl.webp'
 import { GameHud } from '../../components/GameHud'
 import {
   Spring1D,
@@ -60,6 +66,12 @@ const SOURCES = {
   menorah: menorahUrl,
   matchbox: matchboxUrl,
   tray: trayUrl,
+  mezuzah: mezuzahUrl,
+  stool: stoolUrl,
+  neighborDad: neighborDadUrl,
+  neighborMom: neighborMomUrl,
+  neighborBoy: neighborBoyUrl,
+  neighborGirl: neighborGirlUrl,
 } as const
 
 const ZOOM_SECONDS = 0.65

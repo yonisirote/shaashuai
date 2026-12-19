@@ -21,6 +21,11 @@ import {
 import { GameHud } from '../../components/GameHud'
 import dayUrl from '../../assets/art/sukkah-day.webp'
 import nightUrl from '../../assets/art/sukkah-night.webp'
+import wallWoodUrl from '../../assets/art/sukkah/wall-wood-panels.webp'
+import wallStoneUrl from '../../assets/art/sukkah/wall-stone.webp'
+import wallBricksUrl from '../../assets/art/sukkah/wall-bricks.webp'
+import ornPomUrl from '../../assets/art/sukkah/ornament-pomegranate.webp'
+import ornEtrogUrl from '../../assets/art/sukkah/ornament-etrog.webp'
 import { ITEMS, ITEM_BY_ID, SPRITE_H, SPRITE_W, type ItemId } from './items'
 import {
   ITEM_DRAW_H,
@@ -38,6 +43,11 @@ import { drawBalconyWarning, drawFinale, drawPavilion } from './pavilion'
 const SOURCES = {
   day: dayUrl,
   night: nightUrl,
+  'wall:wood-panels': wallWoodUrl,
+  'wall:stone': wallStoneUrl,
+  'wall:bricks': wallBricksUrl,
+  'orn:pomegranate': ornPomUrl,
+  'orn:etrog': ornEtrogUrl,
   ...(Object.fromEntries(ITEMS.map((it) => [it.id, it.src])) as Record<ItemId, string>),
 }
 
@@ -387,12 +397,20 @@ export default function SukkahGame() {
         slots: slotsRef.current,
         ages: agesRef.current,
         images: imgs,
+        wallTextures: {
+          'wood-panels': imgs['wall:wood-panels'],
+          stone: imgs['wall:stone'],
+          bricks: imgs['wall:bricks'],
+        },
         time: t,
         night: nightRef.current,
         dragRole: dragItem?.role ?? null,
       })
       drawBalconyWarning(ctx, t, warnRef.current)
-      drawFinale(ctx, t, nightRef.current)
+      drawFinale(ctx, t, nightRef.current, {
+        pomegranate: imgs['orn:pomegranate'],
+        etrog: imgs['orn:etrog'],
+      })
 
       // yard items (held item last)
       const items = itemsRef.current

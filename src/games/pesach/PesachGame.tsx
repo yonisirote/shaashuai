@@ -31,7 +31,10 @@ import {
   drawCoverFront,
 } from './covers'
 import {
+  CANDLE_TOOL_SRC,
   CHAMETZ_FOODS,
+  COVER_SRC,
+  FEATHER_TOOL_SRC,
   FINALE_SRC,
   FOOD_SRC,
   KOSHER_FOODS,
@@ -52,8 +55,15 @@ const FINALE_FADE_SECONDS = 1.8
 const DARKNESS = 0.92
 
 function buildSources(): Record<string, string> {
-  const out: Record<string, string> = { finale: FINALE_SRC }
+  const out: Record<string, string> = {
+    finale: FINALE_SRC,
+    'tool:candle': CANDLE_TOOL_SRC,
+    'tool:feather': FEATHER_TOOL_SRC,
+  }
   for (const id of [...CHAMETZ_FOODS, ...KOSHER_FOODS] as FoodId[]) out[`food:${id}`] = FOOD_SRC[id]
+  for (const [kind, url] of Object.entries(COVER_SRC)) {
+    if (url) out[`cover:${kind}`] = url
+  }
   ROOMS.forEach((r) => {
     out[`room:${r.id}`] = r.src
   })
@@ -143,10 +153,23 @@ function sleep(ms: number): Promise<void> {
 // Painted tool: candle + feather
 // ---------------------------------------------------------------------------
 
-function drawFeather(ctx: CanvasRenderingContext2D, x: number, y: number, rot: number): void {
+function drawFeather(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rot: number,
+  sprite?: HTMLImageElement,
+): void {
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rot)
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    const dh = 96
+    const dw = dh * (sprite.naturalWidth / sprite.naturalHeight)
+    ctx.drawImage(sprite, -dw * 0.35, -dh + 8, dw, dh)
+    ctx.restore()
+    return
+  }
   const len = 86
   ctx.fillStyle = 'rgba(20,12,8,0.22)'
   ctx.beginPath()
@@ -187,9 +210,48 @@ function drawFeather(ctx: CanvasRenderingContext2D, x: number, y: number, rot: n
   ctx.restore()
 }
 
-function drawCandle(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
+function drawCandle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number,
+  sprite?: HTMLImageElement,
+): void {
   ctx.save()
   ctx.translate(x, y)
+  const fl = 1 + Math.sin(time * 9) * 0.07 + Math.sin(time * 15.3) * 0.04
+  const sway = Math.sin(time * 6.3) * 1.6
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    const dh = 86
+    const dw = dh * (sprite.naturalWidth / sprite.naturalHeight)
+    ctx.fillStyle = 'rgba(20,12,8,0.26)'
+    ctx.beginPath()
+    ctx.ellipse(2, 8, 28, 8, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // Offset slightly right so the candle shaft & wick sit cleanly at x = 0 while brass ring extends right.
+    ctx.drawImage(sprite, -dw * 0.42, -dh + 14, dw, dh)
+    drawSpriteGlow(ctx, sway, -74, 46 * fl, 'amber', 0.58)
+    ctx.save()
+    ctx.translate(sway, -67)
+    ctx.scale(1, fl)
+    const fg = ctx.createLinearGradient(0, 0, 0, -24)
+    fg.addColorStop(0, '#fff7d6')
+    fg.addColorStop(0.45, '#ffc94d')
+    fg.addColorStop(1, '#ff7a1a')
+    ctx.fillStyle = fg
+    ctx.beginPath()
+    ctx.moveTo(0, 2)
+    ctx.bezierCurveTo(-8, -3, -6, -15, 0, -24)
+    ctx.bezierCurveTo(6, -15, 8, -3, 0, 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'
+    ctx.beginPath()
+    ctx.ellipse(0, -5, 2.2, 4.2, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+    ctx.restore()
+    return
+  }
   ctx.fillStyle = 'rgba(20,12,8,0.25)'
   ctx.beginPath()
   ctx.ellipse(2, 5, 26, 7, 0, 0, Math.PI * 2)
@@ -235,9 +297,7 @@ function drawCandle(ctx: CanvasRenderingContext2D, x: number, y: number, time: n
   ctx.moveTo(0, -47)
   ctx.lineTo(0, -53)
   ctx.stroke()
-  // Flame
-  const fl = 1 + Math.sin(time * 9) * 0.07 + Math.sin(time * 15.3) * 0.04
-  const sway = Math.sin(time * 6.3) * 1.6
+  // Flame (fallback branch uses fl and sway declared above)
   drawSpriteGlow(ctx, sway, -62, 44 * fl, 'amber', 0.55)
   ctx.save()
   ctx.translate(sway, -54)
@@ -715,15 +775,16 @@ export default function PesachGame() {
       const p = st.open.value
       const variant = index + roomIdx
       const dir = spot.x >= 640 ? 1 : -1
+      const coverSprite = imagesRef.current[`cover:${spot.kind}` as keyof typeof imagesRef.current]
       ctx.save()
       ctx.translate(spot.x, spot.y)
-      drawCoverBack(ctx, spot.kind, spot.w, spot.h, p, variant)
+      drawCoverBack(ctx, spot.kind, spot.w, spot.h, p, variant, coverSprite)
 
       if (!g.sweep || g.sweep.spot !== index) {
         drawSpotFood(spot, st, p, null)
       }
 
-      drawCoverFront(ctx, spot.kind, spot.w, spot.h, p, variant, dir)
+      drawCoverFront(ctx, spot.kind, spot.w, spot.h, p, variant, dir, coverSprite)
       ctx.restore()
     }
 
@@ -803,14 +864,22 @@ export default function PesachGame() {
           const touch = g.ptr.touch
           const cx = light.x + (touch ? 58 : 36)
           const cy = light.y + (touch ? -30 : 44)
-          drawCandle(ctx, cx, cy, time)
+          const candleSprite = imgs['tool:candle' as keyof typeof imgs]
+          const featherSprite = imgs['tool:feather' as keyof typeof imgs]
+          drawCandle(ctx, cx, cy, time, candleSprite)
           if (sw) {
             const spot = g.deal[sw.spot]
             const e = easeOutCubic(sw.t)
             const fx = spot.x - sw.dir * 70 + sw.dir * e * 140
-            drawFeather(ctx, fx, spot.y + 34, sw.dir * (0.9 + Math.sin(sw.t * Math.PI * 4) * 0.25))
+            drawFeather(
+              ctx,
+              fx,
+              spot.y + 34,
+              sw.dir * (0.9 + Math.sin(sw.t * Math.PI * 4) * 0.25),
+              featherSprite,
+            )
           } else {
-            drawFeather(ctx, cx + 34, cy + 6, 0.5 + Math.sin(time * 1.6) * 0.04)
+            drawFeather(ctx, cx + 38, cy + 6, 0.22 + Math.sin(time * 1.6) * 0.04, featherSprite)
           }
           ctx.restore()
         }

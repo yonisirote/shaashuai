@@ -62,12 +62,26 @@ const roomUrls = import.meta.glob('../../assets/art/pesach/room-*.webp', {
   import: 'default',
   query: '?url',
 }) as Record<string, string>
+const coverUrls = import.meta.glob('../../assets/art/pesach/cover-*.webp', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+}) as Record<string, string>
 import finaleUrl from '../../assets/art/pesach-finale-morning.webp'
+import candleToolUrl from '../../assets/art/pesach/tool-candle.webp'
+import featherToolUrl from '../../assets/art/pesach/tool-feather.webp'
 
 export const FOOD_SRC = {} as Record<FoodId, string>
 for (const id of [...CHAMETZ_FOODS, ...KOSHER_FOODS] as FoodId[]) {
   FOOD_SRC[id] = foodUrls[`../../assets/art/pesach/food-${id}.webp`]
 }
+export const COVER_SRC: Partial<Record<CoverKind, string>> = {}
+for (const [key, url] of Object.entries(coverUrls)) {
+  const match = key.match(/cover-([a-z]+)\.webp$/)
+  if (match) COVER_SRC[match[1] as CoverKind] = url
+}
+export const CANDLE_TOOL_SRC: string = candleToolUrl
+export const FEATHER_TOOL_SRC: string = featherToolUrl
 export const FINALE_SRC: string = finaleUrl
 
 export type RoomId =
@@ -152,9 +166,9 @@ export const ROOMS: Room[] = [
     spots: spots('living', [
       ['cushion', 230, 480],
       ['blanket', 420, 485],
-      ['tablecloth', 650, 515, false, 72, 46],
-      ['plate', 600, 505, true, 56, 36],
-      ['cabinet', 755, 445],
+      ['plate', 575, 504, true, 56, 36],
+      ['tablecloth', 688, 520, false, 88, 46],
+      ['cabinet', 754, 466, false, 108, 114],
       ['cushion', 1035, 480, false, 120, 78],
       ['floormat', 875, 625],
     ]),
@@ -163,25 +177,25 @@ export const ROOMS: Room[] = [
     id: 'kitchen',
     src: roomSrc('room-02-kitchen'),
     spots: spots('kitchen', [
-      ['cabinet', 437, 212],
-      ['cabinet', 840, 210],
-      ['plate', 960, 385, true],
-      ['drawer', 462, 482, false, 110, 70],
-      ['drawer', 775, 482],
-      ['tin', 900, 468],
-      ['bin', 238, 420],
+      ['cabinet', 436, 214, false, 104, 114],
+      ['cabinet', 834, 206, false, 118, 120],
+      ['bin', 492, 366, false, 78, 62],
+      ['plate', 962, 382, true],
+      ['drawer', 636, 478, false, 108, 62],
+      ['tin', 910, 456, false, 70, 48],
+      ['drawer', 895, 558, false, 116, 56],
     ]),
   },
   {
     id: 'dining',
     src: roomSrc('room-03-dining'),
     spots: spots('dining', [
-      ['drawer', 165, 465],
+      ['drawer', 206, 444, false, 82, 42],
       ['tablecloth', 505, 468],
-      ['plate', 645, 462, true],
-      ['tin', 760, 460],
-      ['cushion', 900, 492, false, 110, 72],
-      ['cabinet', 1085, 455],
+      ['plate', 645, 452, true],
+      ['tin', 772, 446],
+      ['cushion', 904, 496, false, 86, 52],
+      ['cabinet', 1084, 476, false, 116, 118],
       ['floormat', 640, 620],
     ]),
   },
@@ -189,12 +203,12 @@ export const ROOMS: Room[] = [
     id: 'bedroom',
     src: roomSrc('room-04-bedroom'),
     spots: spots('bedroom', [
-      ['cushion', 280, 415],
+      ['cushion', 284, 454, false, 120, 72],
       ['blanket', 465, 465],
       ['drawer', 678, 495, false, 90, 50],
-      ['plate', 678, 428, true, 56, 36],
-      ['hatbox', 1085, 315],
-      ['drawer', 1085, 450],
+      ['plate', 678, 424, true, 56, 36],
+      ['hatbox', 1085, 286],
+      ['drawer', 1085, 455, false, 108, 56],
       ['floormat', 670, 620],
     ]),
   },
@@ -202,11 +216,11 @@ export const ROOMS: Room[] = [
     id: 'playroom',
     src: roomSrc('room-05-playroom'),
     spots: spots('playroom', [
-      ['bin', 312, 310],
-      ['basket', 312, 465],
-      ['plate', 635, 458, true],
-      ['tablecloth', 545, 462, false, 90, 46],
-      ['chest', 965, 445],
+      ['bin', 312, 306],
+      ['basket', 312, 392, false, 88, 62],
+      ['tablecloth', 558, 462, false, 92, 44],
+      ['plate', 676, 454, true, 60, 36],
+      ['cabinet', 965, 468, false, 118, 116],
       ['floormat', 640, 626],
     ]),
   },
@@ -214,12 +228,12 @@ export const ROOMS: Room[] = [
     id: 'laundry',
     src: roomSrc('room-06-laundry'),
     spots: spots('laundry', [
-      ['cabinet', 312, 232],
-      ['washer', 465, 472],
-      ['towelpile', 565, 345],
-      ['basket', 760, 342],
-      ['plate', 660, 355, true, 56, 36],
-      ['cabinet', 962, 218],
+      ['cabinet', 312, 232, false, 110, 106],
+      ['washer', 464, 472, false, 104, 104],
+      ['towelpile', 546, 344],
+      ['plate', 660, 354, true, 56, 36],
+      ['basket', 774, 338],
+      ['cabinet', 962, 220, false, 110, 106],
       ['floormat', 635, 625],
     ]),
   },
@@ -227,48 +241,48 @@ export const ROOMS: Room[] = [
     id: 'hallway',
     src: roomSrc('room-07-hallway'),
     spots: spots('hallway', [
-      ['coat', 235, 375],
-      ['backpack', 385, 375],
-      ['bench', 320, 495],
+      ['coat', 232, 370],
+      ['backpack', 376, 356],
+      ['cushion', 340, 452, false, 118, 52],
       ['floormat', 640, 626],
-      ['drawer', 975, 495],
-      ['plate', 975, 412, true],
+      ['plate', 975, 410, true],
+      ['basket', 975, 524, false, 92, 62],
     ]),
   },
   {
     id: 'storage',
     src: roomSrc('room-08-storage'),
     spots: spots('storage', [
-      ['bin', 295, 285],
-      ['chest', 312, 395, false, 100, 70],
-      ['chest', 640, 505],
-      ['basket', 520, 520],
+      ['bin', 295, 290],
+      ['chest', 312, 404, false, 100, 70],
+      ['basket', 508, 526],
+      ['chest', 654, 514],
       ['hatbox', 965, 290],
-      ['suitcase', 965, 405],
+      ['suitcase', 965, 404],
     ]),
   },
   {
     id: 'garage',
     src: roomSrc('room-09-garage'),
     spots: spots('garage', [
-      ['toolbox', 275, 378],
-      ['drawer', 415, 465],
-      ['tablecloth', 480, 380, false, 90, 50],
-      ['bin', 920, 298],
-      ['tin', 1015, 385],
-      ['cooler', 680, 525],
+      ['toolbox', 275, 370],
+      ['drawer', 368, 434, false, 116, 44],
+      ['tablecloth', 480, 382, false, 90, 46],
+      ['bin', 920, 296],
+      ['tin', 1015, 416],
+      ['cooler', 680, 532],
     ]),
   },
   {
     id: 'car',
     src: roomSrc('room-10-car'),
     spots: spots('car', [
-      ['glovebox', 405, 455],
-      ['bin', 555, 445, false, 70, 64],
-      ['floormat', 595, 502, false, 90, 40],
-      ['plate', 725, 490, true],
-      ['backpack', 880, 435],
-      ['blanket', 1015, 455],
+      ['glovebox', 402, 452, false, 88, 56],
+      ['bin', 585, 468, false, 74, 64],
+      ['floormat', 675, 502, false, 102, 38],
+      ['plate', 775, 488, true, 60, 36],
+      ['backpack', 834, 442, false, 76, 78],
+      ['blanket', 1012, 474, false, 114, 68],
     ]),
   },
 ]

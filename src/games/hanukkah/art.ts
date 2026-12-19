@@ -51,6 +51,12 @@ export interface ArtImages {
   menorah?: HTMLImageElement
   matchbox?: HTMLImageElement
   tray?: HTMLImageElement
+  mezuzah?: HTMLImageElement
+  stool?: HTMLImageElement
+  neighborDad?: HTMLImageElement
+  neighborMom?: HTMLImageElement
+  neighborBoy?: HTMLImageElement
+  neighborGirl?: HTMLImageElement
 }
 
 const TAU = Math.PI * 2
@@ -545,7 +551,17 @@ export function drawMezuzah(
   x: number,
   y: number,
   scale: number,
+  sprite?: HTMLImageElement,
 ): void {
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    const dh = 46 * scale
+    const dw = dh * (sprite.naturalWidth / sprite.naturalHeight)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.drawImage(sprite, -dw * 0.5, -dh * 0.5, dw, dh)
+    ctx.restore()
+    return
+  }
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(0.22) // top leans in toward the doorway
@@ -579,7 +595,21 @@ export function drawStool(
   topY: number,
   scale: number,
   wood = '#a8723a',
+  sprite?: HTMLImageElement,
 ): void {
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    const dh = 52 * scale
+    const dw = dh * (sprite.naturalWidth / sprite.naturalHeight)
+    ctx.save()
+    ctx.translate(x, topY)
+    ctx.fillStyle = 'rgba(30, 20, 14, 0.28)'
+    ctx.beginPath()
+    ctx.ellipse(0, dh - 2, dw * 0.48, 5 * scale, 0, 0, TAU)
+    ctx.fill()
+    ctx.drawImage(sprite, -dw * 0.5, -2, dw, dh)
+    ctx.restore()
+    return
+  }
   ctx.save()
   ctx.translate(x, topY)
   ctx.scale(scale, scale)
@@ -681,9 +711,9 @@ export function drawRoomScene(
   ctx.restore()
 
   // Mezuzah on the doorway jamb that is the entrant's right (viewer's left).
-  drawMezuzah(ctx, MEZUZAH_ROOM.x, MEZUZAH_ROOM.y, 1)
+  drawMezuzah(ctx, MEZUZAH_ROOM.x, MEZUZAH_ROOM.y, 1, images.mezuzah)
   // Porch stool just outside the threshold.
-  drawStool(ctx, STOOL_ROOM.x, STOOL_ROOM.y, 0.85)
+  drawStool(ctx, STOOL_ROOM.x, STOOL_ROOM.y, 0.85, '#a8723a', images.stool)
 
   const idle = r.placed === null && !r.menorah.held
   drawRoomMenorah(ctx, r.menorah, time, r.nightMix, idle, images.menorah)
@@ -749,7 +779,7 @@ export function drawCloseupScene(
     ctx.rect(GLASS_DOOR.x, GLASS_DOOR.y, GLASS_DOOR.w, GLASS_DOOR.h)
   }
   ctx.clip()
-  if (r.neighbors > 0.001) drawNeighbors(ctx, kind, r.neighbors, time, layout.shamashWick)
+  if (r.neighbors > 0.001) drawNeighbors(ctx, kind, r.neighbors, time, layout.shamashWick, images)
   fx.snowClose.draw(ctx, time)
   if (r.litMix > 0.01) {
     const cx = layout.base.x
@@ -759,7 +789,7 @@ export function drawCloseupScene(
   }
   ctx.restore()
 
-  if (kind === 'door') drawMezuzah(ctx, MEZUZAH_CLOSEUP.x, MEZUZAH_CLOSEUP.y, 1.75)
+  if (kind === 'door') drawMezuzah(ctx, MEZUZAH_CLOSEUP.x, MEZUZAH_CLOSEUP.y, 1.75, images.mezuzah)
 
   // Evening hush grows as the flames take over.
   ctx.fillStyle = `rgba(16, 10, 34, ${0.1 + 0.3 * r.litMix})`
@@ -1139,6 +1169,7 @@ function drawNeighbors(
   progress: number,
   time: number,
   target: Pt,
+  images: ArtImages,
 ): void {
   const list = kind === 'window' ? NEIGHBORS_WINDOW : NEIGHBORS_DOOR
   const footY = kind === 'window' ? 508 : 505
@@ -1148,7 +1179,14 @@ function drawNeighbors(
     if (t <= 0) continue
     const e = easeOutCubic(t)
     const bob = t < 1 ? Math.abs(Math.sin(time * 9 + i)) * 3 : Math.sin(time * 2.6 + i * 1.7) * 1.2
-    drawNeighbor(ctx, n.x + n.from * (1 - e), footY - bob, n.h, i, n.child, e, time, target)
+    const sprite = n.child
+      ? i % 2 === 0
+        ? images.neighborBoy
+        : images.neighborGirl
+      : i % 2 === 0
+        ? images.neighborDad
+        : images.neighborMom
+    drawNeighbor(ctx, n.x + n.from * (1 - e), footY - bob, n.h, i, n.child, e, time, target, sprite)
   }
 }
 
@@ -1162,10 +1200,25 @@ function drawNeighbor(
   alpha: number,
   time: number,
   target: Pt,
+  sprite?: HTMLImageElement,
 ): void {
+  const dir = target.x >= x ? 1 : -1
+  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+    const dh = h * 1.15
+    const dw = dh * (sprite.naturalWidth / sprite.naturalHeight)
+    ctx.save()
+    ctx.globalAlpha *= alpha
+    drawSpriteGlow(ctx, x, footY - dh * 0.55, dh * 0.88, 'amber', 0.16)
+    ctx.translate(x, footY)
+    // Painted neighbor sprites face slightly right except girl (slightly left); face toward menorah.
+    const naturalDir = child && idx % 2 === 1 ? -1 : 1
+    if (dir !== naturalDir) ctx.scale(-1, 1)
+    ctx.drawImage(sprite, -dw * 0.5, -dh, dw, dh)
+    ctx.restore()
+    return
+  }
   const coat = COATS[idx % COATS.length]
   const skin = SKINS[(idx * 3 + 1) % SKINS.length]
-  const dir = target.x >= x ? 1 : -1
   ctx.save()
   ctx.globalAlpha *= alpha
 
