@@ -7,6 +7,7 @@ import {
   stopShabbatSounds,
   unlockAudio,
 } from '../engine/audio'
+import { stopBrachotAudio } from '../games/brachot/audio'
 
 export interface GameHudProps {
   tone?: 'light' | 'dark'
@@ -38,6 +39,7 @@ export function GameHud({
     stopChametz()
     stopShabbatSounds()
     stopHanukkahMusic()
+    stopBrachotAudio()
     window.location.hash = '#/'
   }
 

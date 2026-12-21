@@ -139,9 +139,106 @@ body {
   filter: brightness(1.06);
 }
 
+/* ---------------------------------------------------------- Brachot Game */
+
+.brachot-pop-in {
+  animation: brachot-pop 380ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes brachot-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.78);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.brachot-celebrate {
+  animation: brachot-hop 650ms cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+@keyframes brachot-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  38% {
+    transform: translateY(-22px) scale(1.1);
+  }
+  70% {
+    transform: translateY(2px) scale(0.97);
+  }
+  100% {
+    transform: translateY(0) scale(1.03);
+  }
+}
+
+.brachot-food-bounce {
+  animation: brachot-jiggle 400ms cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+@keyframes brachot-jiggle {
+  0% {
+    transform: scale(1, 1);
+  }
+  30% {
+    transform: scale(1.08, 0.92);
+  }
+  60% {
+    transform: scale(0.96, 1.06);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+.brachot-wobble {
+  animation: brachot-shake 420ms ease-in-out;
+}
+
+@keyframes brachot-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  45% {
+    transform: translateX(6px);
+  }
+  70% {
+    transform: translateX(-4px);
+  }
+  88% {
+    transform: translateX(2px);
+  }
+}
+
+.brachot-speaker-pulse {
+  animation: brachot-spk 800ms ease-in-out infinite;
+}
+
+@keyframes brachot-spk {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .win-pulse,
-  .hud-badge-bump {
+  .hud-badge-bump,
+  .brachot-pop-in,
+  .brachot-celebrate,
+  .brachot-food-bounce,
+  .brachot-wobble,
+  .brachot-speaker-pulse {
     animation: none;
   }
 }

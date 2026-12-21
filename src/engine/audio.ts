@@ -634,4 +634,14 @@ export const sfx = {
     })
     tone({ freq: 196, at: 0.15, dur: 1.9, type: 'sine', vol: 0.055, channel: 'shabbat' })
   },
+
+  brachaCorrect() {
+    ;[523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      marimba(freq, i * 0.055, 0.34, 0.11)
+    })
+  },
+
+  brachaPop() {
+    tone({ freq: 440, at: 0, dur: 0.1, type: 'sine', vol: 0.06, slideTo: 660 })
+  },
 }

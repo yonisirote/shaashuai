@@ -20,6 +20,13 @@ import hanukkahMenorah from '../assets/art/hanukkah/menorah.webp'
 import pesachLiving from '../assets/art/pesach/room-01-living.webp'
 import pesachBread from '../assets/art/pesach/food-bread.webp'
 import pesachMatzah from '../assets/art/pesach/food-matzah.webp'
+import brachotBg from '../assets/art/brachot-bg.webp'
+import brachotPlate from '../assets/art/pesach/cover-plate.webp'
+import brachotChallah from '../assets/art/pesach/food-challah.webp'
+import brachotApple from '../assets/art/pesach/food-apple.webp'
+import brachotCarrot from '../assets/art/pesach/food-carrot.webp'
+import brachotWater from '../assets/art/brachot/food-water.webp'
+import brachotGrapeJuice from '../assets/art/brachot/food-grapejuice.webp'
 import {
   ART_SOURCES as SHABBAT_SOURCES,
   ShabbatRenderer,
@@ -37,7 +44,7 @@ import {
 export const PREVIEW_W = 640
 export const PREVIEW_H = 360
 
-export type PreviewKind = 'sukkah' | 'hanukkah' | 'pesach' | 'shabbat'
+export type PreviewKind = 'sukkah' | 'hanukkah' | 'pesach' | 'shabbat' | 'brachot'
 export type PreviewImages = Partial<Record<string, HTMLImageElement>>
 
 export interface PreviewState {
@@ -53,6 +60,15 @@ const PREVIEW_SOURCES: Record<PreviewKind, Record<string, string>> = {
   hanukkah: { bg: hanukkahNight, menorah: hanukkahMenorah },
   pesach: { bg: pesachLiving, bread: pesachBread, matzah: pesachMatzah },
   shabbat: SHABBAT_SOURCES,
+  brachot: {
+    bg: brachotBg,
+    plate: brachotPlate,
+    challah: brachotChallah,
+    apple: brachotApple,
+    carrot: brachotCarrot,
+    water: brachotWater,
+    grapejuice: brachotGrapeJuice,
+  },
 }
 
 function createPreviewState(seed: number): PreviewState {
@@ -447,6 +463,62 @@ export function drawShabbatPreview(
   ctx.restore()
 }
 
+/* ----------------------------------------------------------------- Brachot */
+
+export function drawBrachotPreview(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  imgs: PreviewImages,
+  st: PreviewState,
+): void {
+  if (imgs.bg) ctx.drawImage(imgs.bg, 0, 0, PREVIEW_W, PREVIEW_H)
+  else fillFallback(ctx, '#f5e6c8', '#b8834b')
+
+  ctx.save()
+  ctx.scale(0.5, 0.5)
+  drawSunbeams(ctx, 420, -40, time, 0.08)
+  ctx.restore()
+
+  drawSpriteGlow(ctx, 320, 222, 160, 'gold', 0.34)
+
+  // Plate & challah centerpiece on the sunlit table runner
+  if (imgs.plate) {
+    drawSprite(ctx, imgs.plate, 320, 266, { w: 170, anchorY: 0.72, shadowAlpha: 0.2 })
+  }
+  if (imgs.challah) {
+    drawSprite(ctx, imgs.challah, 320, 250, { h: 82, anchorY: 0.92, shadowAlpha: 0.2 })
+  }
+  // Flanking classic brachot foods: grape juice, apple, carrot, water
+  if (imgs.grapejuice) {
+    drawSprite(ctx, imgs.grapejuice, 178, 258, { h: 82, anchorY: 1, shadowAlpha: 0.22 })
+  }
+  if (imgs.apple) {
+    drawSprite(ctx, imgs.apple, 232, 272, { h: 58, anchorY: 1, rot: -0.06, shadowAlpha: 0.2 })
+  }
+  if (imgs.carrot) {
+    drawSprite(ctx, imgs.carrot, 412, 274, { h: 58, anchorY: 1, rot: 0.08, shadowAlpha: 0.2 })
+  }
+  if (imgs.water) {
+    drawSprite(ctx, imgs.water, 468, 258, { h: 80, anchorY: 1, shadowAlpha: 0.22 })
+  }
+
+  // Subtle warm sparkles over the sunlit table
+  st.particles.clear()
+  for (let i = 0; i < 12; i++) {
+    st.particles.spawn({
+      kind: 'sparkle',
+      x: 150 + st.rnd() * 340,
+      y: 130 + st.rnd() * 110,
+      size: 2.2 + st.rnd() * 2.2,
+      rot: st.rnd() * 3,
+      life: 10,
+      color: i % 2 ? '#fff6cc' : '#fbbf24',
+      alpha: 0.88,
+    })
+  }
+  st.particles.draw(ctx, time)
+}
+
 /* ----------------------------------------------------------------- Runtime */
 
 const DRAWERS: Record<
@@ -457,6 +529,7 @@ const DRAWERS: Record<
   hanukkah: drawHanukkahPreview,
   pesach: drawPesachPreview,
   shabbat: drawShabbatPreview,
+  brachot: drawBrachotPreview,
 }
 
 async function loadPreviewImages(kind: PreviewKind): Promise<PreviewImages> {

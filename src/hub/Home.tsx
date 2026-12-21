@@ -8,6 +8,7 @@ import {
   unlockAudio,
   useViewport,
 } from '../engine'
+import { stopBrachotAudio } from '../games/brachot/audio'
 import { startHubCanvas } from './hubCanvas'
 import { PREVIEW_H, PREVIEW_W, startPreview, type PreviewKind } from './previews'
 
@@ -23,6 +24,7 @@ const GAME_CARDS: readonly GameCardSpec[] = [
   { href: '#/hanukkah', kind: 'hanukkah', title: 'Light the Menorah', accent: 'bg-amber-500' },
   { href: '#/pesach', kind: 'pesach', title: 'Find the Chametz', accent: 'bg-teal-600' },
   { href: '#/shabbat', kind: 'shabbat', title: 'Run to Shul', accent: 'bg-orange-500' },
+  { href: '#/brachot', kind: 'brachot', title: 'Match the Blessing', accent: 'bg-violet-500' },
 ]
 
 function SunCrest({ reducedMotion }: { reducedMotion: boolean }) {
@@ -128,7 +130,7 @@ function GameCard({ card }: { card: GameCardSpec }) {
       href={card.href}
       onPointerDown={handlePointerDown}
       onClick={handleClick}
-      className="group relative flex flex-col overflow-hidden rounded-[26px] border-[2.5px] border-[#fff9ec]/95 bg-[#24160d] shadow-[0_14px_32px_rgba(40,24,10,0.24),0_4px_10px_rgba(40,24,10,0.14)] ring-1 ring-amber-950/10 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.02] hover:border-white hover:shadow-[0_22px_44px_rgba(40,24,10,0.32)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff6dc] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
+      className="group relative flex w-full flex-col overflow-hidden rounded-[26px] border-[2.5px] border-[#fff9ec]/95 bg-[#24160d] shadow-[0_14px_32px_rgba(40,24,10,0.24),0_4px_10px_rgba(40,24,10,0.14)] ring-1 ring-amber-950/10 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.02] hover:border-white hover:shadow-[0_22px_44px_rgba(40,24,10,0.32)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff6dc] sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
     >
       <div className="relative w-full overflow-hidden bg-[#2b1d12]">
         <canvas
@@ -170,6 +172,7 @@ export function Home() {
     stopChametz()
     stopShabbatSounds()
     stopHanukkahMusic()
+    stopBrachotAudio()
   }, [])
 
   useEffect(() => {
@@ -213,7 +216,7 @@ export function Home() {
           </header>
 
           <nav aria-label="Games" className="w-full">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4 xl:gap-5">
+            <div className="flex flex-wrap justify-center gap-4 sm:gap-5">
               {GAME_CARDS.map((card) => (
                 <GameCard key={card.href} card={card} />
               ))}

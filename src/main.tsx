@@ -7,6 +7,7 @@ import {
   stopShabbatSounds,
   warmAudio,
 } from './engine'
+import { stopBrachotAudio } from './games/brachot/audio'
 import './styles.css'
 
 const Home = lazy(() => import('./hub/Home'))
@@ -14,6 +15,7 @@ const SukkahGame = lazy(() => import('./games/sukkah/SukkahGame'))
 const HanukkahGame = lazy(() => import('./games/hanukkah/HanukkahGame'))
 const PesachGame = lazy(() => import('./games/pesach/PesachGame'))
 const ShabbatGame = lazy(() => import('./games/shabbat/ShabbatGame'))
+const BrachotGame = lazy(() => import('./games/brachot/BrachotGame'))
 
 warmAudio()
 
@@ -22,6 +24,7 @@ function stopAllGameAudio() {
   stopChametz()
   stopHanukkahMusic()
   stopShabbatSounds()
+  stopBrachotAudio()
 }
 
 function Root() {
@@ -41,6 +44,7 @@ function Root() {
   else if (hash === '#/hanukkah') page = <HanukkahGame />
   else if (hash === '#/pesach') page = <PesachGame />
   else if (hash === '#/shabbat') page = <ShabbatGame />
+  else if (hash === '#/brachot') page = <BrachotGame />
 
   return <Suspense fallback={<div className="min-h-screen bg-[#181412]" />}>{page}</Suspense>
 }
