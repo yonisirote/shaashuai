@@ -36,8 +36,8 @@ export default function BrachotGame() {
   const [deckIdx, setDeckIdx] = useState(0)
   const [turn, setTurn] = useState(0)
   const [score, setScore] = useState(0)
-  const [wrongId, setWrongId] = useState<BrachaId | null>(null)
-  const [revealCorrectId, setRevealCorrectId] = useState<BrachaId | null>(null)
+  const [wrongIds, setWrongIds] = useState<Set<BrachaId>>(() => new Set())
+  const [shakingId, setShakingId] = useState<BrachaId | null>(null)
   const [celebratingId, setCelebratingId] = useState<BrachaId | null>(null)
   const [speakingId, setSpeakingId] = useState<BrachaId | null>(null)
   const [foodBouncing, setFoodBouncing] = useState(false)
@@ -45,15 +45,20 @@ export default function BrachotGame() {
   const [statusMessage, setStatusMessage] = useState('')
 
   const advanceTimerRef = useRef<number | null>(null)
+  const shakeTimerRef = useRef<number | null>(null)
   const bounceTimerRef = useRef<number | null>(null)
 
   const currentFood = deck[deckIdx] ?? deck[0]
-  const locked = celebratingId !== null || wrongId !== null
+  const locked = celebratingId !== null
 
   const clearTimers = useCallback(() => {
     if (advanceTimerRef.current !== null) {
       window.clearTimeout(advanceTimerRef.current)
       advanceTimerRef.current = null
+    }
+    if (shakeTimerRef.current !== null) {
+      window.clearTimeout(shakeTimerRef.current)
+      shakeTimerRef.current = null
     }
     if (bounceTimerRef.current !== null) {
       window.clearTimeout(bounceTimerRef.current)
@@ -147,8 +152,8 @@ export default function BrachotGame() {
   const advanceToNextFood = useCallback(
     (foodJustPlayed: BrachotFood, currentIdx: number, deckLen: number) => {
       setCelebratingId(null)
-      setWrongId(null)
-      setRevealCorrectId(null)
+      setWrongIds(new Set())
+      setShakingId(null)
       setTurn((t) => t + 1)
       if (currentIdx >= deckLen - 1) {
         setDeck(dealBrachotDeck(Math.random, foodJustPlayed))
@@ -168,8 +173,8 @@ export default function BrachotGame() {
     setDeckIdx(0)
     setTurn((t) => t + 1)
     setScore(0)
-    setWrongId(null)
-    setRevealCorrectId(null)
+    setWrongIds(new Set())
+    setShakingId(null)
     setCelebratingId(null)
     setSpeakingId(null)
     setStatusMessage('Score reset')
@@ -225,14 +230,17 @@ export default function BrachotGame() {
         }, 950)
       } else {
         sfx.wrong()
-        setWrongId(id)
-        setRevealCorrectId(currentFood.bracha)
-        const rightBracha = BRACHA_BY_ID[currentFood.bracha]
-        setStatusMessage(`${currentFood.label} is ${rightBracha.translit}. Moving to next food.`)
-
-        advanceTimerRef.current = window.setTimeout(() => {
-          advanceToNextFood(currentFood, deckIdx, deck.length)
-        }, 1150)
+        setWrongIds((prev) => {
+          const next = new Set(prev)
+          next.add(id)
+          return next
+        })
+        setShakingId(id)
+        setStatusMessage(`Try another blessing for ${currentFood.label}.`)
+        if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current)
+        shakeTimerRef.current = window.setTimeout(() => {
+          setShakingId((cur) => (cur === id ? null : cur))
+        }, 440)
       }
     },
     [locked, currentFood, score, deckIdx, deck.length, burstAtStage, advanceToNextFood],
@@ -376,50 +384,39 @@ export default function BrachotGame() {
         <section aria-label="Choose a blessing" className="w-full max-w-4xl pt-3 sm:pt-4">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
             {BRACHOT.map((b) => {
-              const isWrong = wrongId === b.id
+              const isWrong = wrongIds.has(b.id)
+              const isShaking = shakingId === b.id
               const isCorrect = celebratingId === b.id
-              const isRevealed = revealCorrectId === b.id
               const isSpeaking = speakingId === b.id
 
               return (
                 <div
                   key={b.id}
                   className={`relative flex items-stretch overflow-hidden rounded-[22px] border-[2.5px] transition-all duration-200 ${
-                    isWrong ? 'brachot-wobble' : ''
-                  } ${isCorrect || isRevealed ? 'scale-[1.04]' : ''}`}
+                    isShaking ? 'brachot-wobble' : ''
+                  } ${isCorrect ? 'scale-[1.04]' : ''}`}
                   style={{
-                    background:
-                      isCorrect || isRevealed
-                        ? 'linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)'
-                        : isWrong
-                          ? 'linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%)'
-                          : `linear-gradient(180deg, #fffdf7 0%, ${b.tint} 100%)`,
-                    borderColor:
-                      isCorrect || isRevealed
-                        ? '#10b981'
-                        : isWrong
-                          ? '#f43f5e'
-                          : isSpeaking
-                            ? b.accent
-                            : 'rgba(255, 250, 238, 0.96)',
-                    boxShadow:
-                      isCorrect || isRevealed
-                        ? '0 10px 28px rgba(16, 185, 129, 0.42), 0 0 0 3px rgba(52, 211, 153, 0.45)'
-                        : isWrong
-                          ? '0 8px 20px rgba(244, 63, 94, 0.28)'
-                          : isSpeaking
-                            ? `0 10px 24px rgba(56, 32, 12, 0.24), 0 0 0 3px ${b.accent}55`
-                            : '0 10px 24px rgba(56, 32, 12, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
+                    background: isCorrect
+                      ? 'linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)'
+                      : `linear-gradient(180deg, #fffdf7 0%, ${b.tint} 100%)`,
+                    borderColor: isCorrect
+                      ? '#10b981'
+                      : isSpeaking
+                        ? b.accent
+                        : 'rgba(255, 250, 238, 0.96)',
+                    boxShadow: isCorrect
+                      ? '0 10px 28px rgba(16, 185, 129, 0.42), 0 0 0 3px rgba(52, 211, 153, 0.45)'
+                      : isSpeaking
+                        ? `0 10px 24px rgba(56, 32, 12, 0.24), 0 0 0 3px ${b.accent}55`
+                        : '0 10px 24px rgba(56, 32, 12, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
+                    opacity: isWrong && !isCorrect ? 0.54 : 1,
                   }}
                 >
                   {/* Accent color bar on left edge */}
                   <span
                     aria-hidden="true"
                     className="w-2 shrink-0"
-                    style={{
-                      background:
-                        isCorrect || isRevealed ? '#10b981' : isWrong ? '#f43f5e' : b.accent,
-                    }}
+                    style={{ background: isCorrect ? '#10b981' : b.accent }}
                   />
 
                   {/* Main blessing choice button — clean one-word Hebrew name */}
@@ -434,9 +431,7 @@ export default function BrachotGame() {
                       lang="he"
                       dir="rtl"
                       className="truncate font-[Heebo] text-[1.4rem] leading-tight font-extrabold tracking-tight sm:text-[1.78rem]"
-                      style={{
-                        color: isCorrect || isRevealed ? '#065f46' : isWrong ? '#9f1239' : b.ink,
-                      }}
+                      style={{ color: isCorrect ? '#065f46' : b.ink }}
                     >
                       {b.hebrew}
                     </span>
