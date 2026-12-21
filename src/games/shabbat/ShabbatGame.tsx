@@ -216,7 +216,6 @@ export function ShabbatGame() {
         }
         case 'finish': {
           sfx.shabbatArrive()
-          sfx.win()
           if (!reducedMotion) shake.bump(0, 1.8)
           const feet = renderer.feetPosition(runner)
           spawnFinishBurst(Math.min(WORLD_W - 140, feet.x + 180), GROUND_Y - 140)

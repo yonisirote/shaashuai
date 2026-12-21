@@ -249,7 +249,7 @@ export default function BrachotGame() {
   // Keyboard shortcuts 1–6 for quick desktop play
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
       const idx = Number(e.key) - 1
       if (idx >= 0 && idx < BRACHOT.length) {
         handleChoose(BRACHOT[idx].id)

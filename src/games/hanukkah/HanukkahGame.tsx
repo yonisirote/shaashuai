@@ -128,6 +128,8 @@ interface GameState {
   lastRejectAt: number
   lastSmokeAt: number
   lastHintAt: number
+  wrongWickCup: number | null
+  wrongWickSince: number
   bursts: Burst[]
   fx: HanukkahFx
 }
@@ -185,6 +187,8 @@ function createInitialState(lowPower: boolean): GameState {
     lastRejectAt: -10,
     lastSmokeAt: -10,
     lastHintAt: -10,
+    wrongWickCup: null,
+    wrongWickSince: 0,
     bursts: [],
     fx,
   }
@@ -428,23 +432,6 @@ export default function HanukkahGame() {
         if (g.held.kind === 'candle') {
           g.held.x = pt.x
           g.held.y = pt.y
-          const activeCups = cupsForNight(g.night)
-          const layout = closeupLayout(g.spot)
-          for (let i = 0; i < 8; i++) {
-            if (activeCups.includes(i)) continue
-            const cup = layout.cups[i]
-            if (
-              Math.abs(g.held.x - cup.x) <= 22 &&
-              Math.abs(g.held.y + 10 - cup.y) <= 18 &&
-              g.time - g.lastRejectAt >= SMOKE_THROTTLE_S
-            ) {
-              g.lastRejectAt = g.time
-              sfx.candleReject()
-              g.shakeAmp = 8
-              g.shakeTime = 0
-              break
-            }
-          }
           return
         }
 
@@ -465,26 +452,6 @@ export default function HanukkahGame() {
                 g.held.flame = 0.25
                 sfx.matchStrike()
                 g.fx.spark(pt.x, pt.y, 12, '#ffb347')
-              }
-            } else {
-              // Gentle hint if dragging an unlit match onto any placed wick
-              const layout = closeupLayout(g.spot)
-              const activeCups = cupsForNight(g.night)
-              const nearShamash =
-                Math.hypot(pt.x - layout.shamashWick.x, pt.y - layout.shamashWick.y) <=
-                WICK_RADIUS * 0.78
-              const nearBranch =
-                findClosestUnlitBranchWick(pt, g.spot, activeCups, g.lit, WICK_RADIUS * 0.75) !==
-                null
-              if ((nearShamash || nearBranch) && g.time - g.lastHintAt >= HINT_THROTTLE_S) {
-                g.lastHintAt = g.time
-                g.bursts.push({
-                  x: MATCHBOX.x + MATCHBOX.w - 37,
-                  y: MATCHBOX.y - 6,
-                  kind: 'hint',
-                  t0: g.time,
-                })
-                sfx.hint()
               }
             }
           }
@@ -507,21 +474,6 @@ export default function HanukkahGame() {
               canvas.style.cursor = 'default'
               return
             }
-
-            const activeCups = cupsForNight(g.night)
-            const directBranch = findClosestUnlitBranchWick(
-              pt,
-              g.spot,
-              activeCups,
-              g.lit,
-              WICK_RADIUS * 0.84,
-            )
-            if (directBranch !== null && g.time - g.lastHintAt >= HINT_THROTTLE_S) {
-              g.lastHintAt = g.time
-              const w = layout.wicks[directBranch]
-              g.bursts.push({ x: w.x, y: w.y - 8, kind: 'hint', t0: g.time })
-              sfx.hint()
-            }
           }
           return
         }
@@ -541,11 +493,15 @@ export default function HanukkahGame() {
             g.lit,
             WICK_RADIUS,
           )
-          if (hitCup === null) return
+          if (hitCup === null) {
+            g.wrongWickCup = null
+            return
+          }
 
           const layout = closeupLayout(g.spot)
           const wick = layout.wicks[hitCup]
           if (hitCup === nextCup) {
+            g.wrongWickCup = null
             g.lit[hitCup] = true
             g.flame[hitCup] = 0.16
             sfx.flameCatch()
@@ -561,10 +517,20 @@ export default function HanukkahGame() {
               setStatus(`Night ${g.night} is glowing.`)
               canvas.style.cursor = 'default'
             }
-          } else if (g.time - g.lastSmokeAt >= SMOKE_THROTTLE_S) {
-            g.lastSmokeAt = g.time
-            g.fx.puff(wick.x, wick.y)
-            sfx.smokePuff()
+          } else {
+            // Only puff smoke if the Shamash deliberately pauses over an out-of-order wick,
+            // not while passing across inner candles on the way to the leftmost candle.
+            if (g.wrongWickCup !== hitCup) {
+              g.wrongWickCup = hitCup
+              g.wrongWickSince = g.time
+            } else if (
+              g.time - g.wrongWickSince >= 0.3 &&
+              g.time - g.lastSmokeAt >= SMOKE_THROTTLE_S
+            ) {
+              g.lastSmokeAt = g.time
+              g.fx.puff(wick.x, wick.y)
+              sfx.smokePuff()
+            }
           }
         }
       },
@@ -654,8 +620,43 @@ export default function HanukkahGame() {
           return
         }
 
+        if (g.held?.kind === 'match' && moved) {
+          const layout = closeupLayout(g.spot)
+          const activeCups = cupsForNight(g.night)
+          const directBranch = findClosestUnlitBranchWick(
+            pt,
+            g.spot,
+            activeCups,
+            g.lit,
+            WICK_RADIUS * 0.9,
+          )
+          const nearShamash =
+            Math.hypot(pt.x - layout.shamashWick.x, pt.y - layout.shamashWick.y) <=
+            WICK_RADIUS * 0.9
+          if (!g.held.lit && (nearShamash || directBranch !== null)) {
+            if (g.time - g.lastHintAt >= HINT_THROTTLE_S) {
+              g.lastHintAt = g.time
+              g.bursts.push({
+                x: MATCHBOX.x + MATCHBOX.w - 37,
+                y: MATCHBOX.y - 6,
+                kind: 'hint',
+                t0: g.time,
+              })
+              sfx.hint()
+            }
+          } else if (g.held.lit && directBranch !== null) {
+            if (g.time - g.lastHintAt >= HINT_THROTTLE_S) {
+              g.lastHintAt = g.time
+              const w = layout.wicks[directBranch]
+              g.bursts.push({ x: w.x, y: w.y - 8, kind: 'hint', t0: g.time })
+              sfx.hint()
+            }
+          }
+        }
+
         if (g.held?.kind === 'shamash') {
           g.seat[8] = 0.86
+          g.wrongWickCup = null
         }
         g.held = null
         updateCursor(pt)
@@ -674,6 +675,7 @@ export default function HanukkahGame() {
         }
         if (g.held?.kind === 'shamash') {
           g.seat[8] = 0.86
+          g.wrongWickCup = null
         }
         g.held = null
         canvas.style.cursor = 'default'
@@ -798,7 +800,6 @@ export default function HanukkahGame() {
             } else {
               g.phase = 'finale'
               sfx.maozTzur()
-              sfx.win()
               setWon(true)
               setStatus('Chag Sameach! All eight nights are lit.')
             }

@@ -11,6 +11,7 @@ export type AmbienceKind =
 let ctx: AudioContext | null = null
 let masterBus: GainNode | null = null
 let muted = false
+let lastGestureAt = 0
 
 let chametzRecording: HTMLAudioElement | null = null
 let chametzDone: (() => void) | null = null
@@ -41,10 +42,23 @@ function makeContext(): AudioContext | null {
   }
 }
 
+function nowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+function canSchedule(c: AudioContext): boolean {
+  if (muted) return false
+  if (typeof document !== 'undefined' && document.hidden) return false
+  if (c.state === 'running') return true
+  return lastGestureAt > 0 && nowMs() - lastGestureAt < 500
+}
+
 function ensureMaster(): { c: AudioContext; bus: AudioNode } | null {
   if (muted) return null
+  if (typeof document !== 'undefined' && document.hidden) return null
   if (!ctx) ctx = makeContext()
   if (!ctx) return null
+  if (!canSchedule(ctx)) return null
   if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
 
   if (!masterBus) {
@@ -86,6 +100,7 @@ export function warmAudio(): void {
 }
 
 export function unlockAudio(): void {
+  lastGestureAt = nowMs()
   if (muted) return
   if (!ctx) ctx = makeContext()
   if (ctx && ctx.state === 'suspended') {
@@ -179,6 +194,9 @@ export function startAmbience(kind: AmbienceKind): void {
   stopAmbience()
   activeAmbience = kind
 
+  // Keep gameplay audio crisp with zero repeating background hiss or periodic sine chirps.
+  if (kind !== 'pesach-fire') return
+
   const audio = ensureMaster()
   if (!audio) return
   const { c, bus } = audio
@@ -195,40 +213,24 @@ export function startAmbience(kind: AmbienceKind): void {
 
   const scheduleNext = () => {
     if (muted || activeAmbience !== kind || !ctx || !ambienceBus) return
+    if (!canSchedule(ctx)) {
+      ambienceTimer = window.setTimeout(scheduleNext, 1400)
+      return
+    }
     const now = ctx.currentTime
 
     try {
-      if (kind === 'shabbat' || kind === 'sukkah-day' || kind === 'hanukkah' || kind === 'pesach') {
-        // Keep gameplay audio crisp with zero repeating white-noise background hiss.
-        return
-      } else if (kind === 'sukkah-night') {
-        if (Math.random() < 0.72) {
-          const base = now + 0.35 + Math.random() * 0.9
-          for (let p = 0; p < 3; p++) {
-            spawnToneTo(ctx, ambienceBus, {
-              freq: 3450 + (p % 2) * 80,
-              at: base + p * 0.07,
-              dur: 0.04,
-              vol: 0.006,
-              type: 'sine',
-              channel: 'ambience',
-            })
-          }
-        }
-        ambienceTimer = window.setTimeout(scheduleNext, 2600)
-      } else if (kind === 'pesach-fire') {
-        for (let k = 0; k < 3; k++) {
-          spawnNoiseTo(ctx, ambienceBus, {
-            at: now + 0.1 + Math.random() * 1.1,
-            dur: 0.038,
-            vol: 0.016,
-            freq: 1800 + Math.random() * 1800,
-            q: 1.8,
-            channel: 'ambience',
-          })
-        }
-        ambienceTimer = window.setTimeout(scheduleNext, 1400)
+      for (let k = 0; k < 3; k++) {
+        spawnNoiseTo(ctx, ambienceBus, {
+          at: now + 0.1 + Math.random() * 1.1,
+          dur: 0.038,
+          vol: 0.016,
+          freq: 1800 + Math.random() * 1800,
+          q: 1.8,
+          channel: 'ambience',
+        })
       }
+      ambienceTimer = window.setTimeout(scheduleNext, 1400)
     } catch {
       // Optional ambience.
     }
@@ -266,7 +268,7 @@ interface ToneOpts {
 
 function spawnToneTo(c: AudioContext, dest: AudioNode, opts: ToneOpts): void {
   const t0 = opts.at
-  const attack = opts.attack ?? 0.012
+  const attack = Math.min(opts.attack ?? 0.012, opts.dur * 0.45)
   const osc = c.createOscillator()
   const gain = c.createGain()
 
@@ -281,6 +283,18 @@ function spawnToneTo(c: AudioContext, dest: AudioNode, opts: ToneOpts): void {
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.dur)
 
   osc.connect(gain).connect(dest)
+  osc.addEventListener(
+    'ended',
+    () => {
+      try {
+        osc.disconnect()
+        gain.disconnect()
+      } catch {
+        // Ignore cleanup errors.
+      }
+    },
+    { once: true },
+  )
   trackSource(osc, opts.channel)
   osc.start(t0)
   osc.stop(t0 + opts.dur + 0.06)
@@ -440,8 +454,7 @@ export const sfx = {
   },
 
   smokePuff() {
-    noise({ freq: 1250, at: 0, dur: 0.16, vol: 0.055, q: 0.8 })
-    marimba(587.33, 0.02, 0.14, 0.06, 'hanukkah')
+    noise({ freq: 1100, at: 0, dur: 0.14, vol: 0.048, q: 0.85, channel: 'hanukkah' })
   },
 
   nightDone() {
@@ -549,9 +562,8 @@ export const sfx = {
       tone({ freq: 205, at: 0, dur: 0.1, type: 'triangle', vol: 0.05, slideTo: 155 })
       return
     }
-    tone({ freq: 195, at: 0, dur: 0.09, type: 'triangle', vol: 0.12, slideTo: 130 })
-    noise({ freq: 1680, at: 0.02, dur: 0.09, vol: 0.055, q: 1.3 })
-    tone({ freq: 440, at: 0.07, dur: 0.16, vol: 0.035, slideTo: 620 })
+    tone({ freq: 195, at: 0, dur: 0.09, type: 'triangle', vol: 0.11, slideTo: 130 })
+    noise({ freq: 1680, at: 0.02, dur: 0.08, vol: 0.05, q: 1.3 })
   },
 
   nothing() {
@@ -560,7 +572,7 @@ export const sfx = {
   },
 
   snackNudge() {
-    this.hint()
+    tone({ freq: 310, at: 0, dur: 0.065, type: 'triangle', vol: 0.045, slideTo: 370 })
   },
 
   sweep() {
@@ -642,10 +654,10 @@ export const sfx = {
   },
 
   shabbatArrive() {
-    ;[392, 493.88, 587.33, 783.99].forEach((freq, i) => {
-      tone({ freq, at: i * 0.13, dur: 1.5, type: 'triangle', vol: 0.1, channel: 'shabbat' })
+    ;[392, 493.88, 587.33, 783.99, 987.77, 1174.66].forEach((freq, i) => {
+      marimba(freq, i * 0.1, 0.72, 0.11, 'shabbat')
     })
-    tone({ freq: 196, at: 0.15, dur: 1.9, type: 'sine', vol: 0.055, channel: 'shabbat' })
+    tone({ freq: 196, at: 0.12, dur: 1.8, type: 'sine', vol: 0.06, channel: 'shabbat' })
   },
 
   brachaCorrect() {

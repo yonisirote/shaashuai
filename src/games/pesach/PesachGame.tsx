@@ -554,11 +554,9 @@ export default function PesachGame() {
         st.open.target = 1
         sfx.openCover(s.kind)
         puff(s.x, s.y + s.h * 0.2, 10)
-        if (s.food === null) sfx.nothing()
         return
       }
       if (s.food === null) {
-        sfx.nothing()
         puff(s.x, s.y + s.h * 0.2, 4)
         return
       }
