@@ -137,8 +137,6 @@ export default function SukkahGame() {
 
   const [muted, setMutedState] = useState(() => isSoundMuted())
   const [stageUI, setStageUI] = useState<SukkahStage>('spot')
-  const [wallCountUI, setWallCountUI] = useState(0)
-  const [schachCountUI, setSchachCountUI] = useState(0)
   const [isWon, setIsWon] = useState(false)
   const [dark, setDark] = useState(false)
   const [status, setStatus] = useState('Choose an open sunny spot under the sky to build the sukkah.')
@@ -265,8 +263,6 @@ export default function SukkahGame() {
     wonRef.current = false
     darkRef.current = false
     setStageUI('spot')
-    setWallCountUI(0)
-    setSchachCountUI(0)
     setIsWon(false)
     setDark(false)
     setStatus('Choose an open sunny spot under the sky to build the sukkah.')
@@ -397,7 +393,11 @@ export default function SukkahGame() {
           const slot = geo.slots.find((s) => s.id === res.slotId)
           slotsRef.current[res.slotId] = it.id
           agesRef.current[res.slotId] = 0
-          it.placed = true
+          // Keep supply reusable: pop a fresh copy right back onto the tray spot
+          it.pos.snap(it.home.x, it.home.y)
+          it.scale.snap(0.72)
+          it.scale.target = 1
+          it.tilt.snap(0)
 
           if (slot) {
             spawnBurst(slot.cx, slot.kind === 'wall' ? slot.cy - 36 : slot.cy - 8, 'good')
@@ -407,7 +407,6 @@ export default function SukkahGame() {
           if (item.role === 'wall') {
             sfx.placeWall(WALL_SFX[it.id] ?? 'wood')
             const wc = wallsFilledCount(slotsRef.current)
-            setWallCountUI(wc)
             if (wallsComplete(slotsRef.current)) {
               enterStage('schach')
               setStatus('All 3 sturdy walls are up! Now add kosher natural schach to the roof.')
@@ -417,7 +416,6 @@ export default function SukkahGame() {
           } else {
             sfx.placeSchach()
             const sc = schachFilledCount(slotsRef.current)
-            setSchachCountUI(sc)
             if (schachComplete(slotsRef.current)) {
               enterStage('finale')
               winAtRef.current = clockRef.current + 0.85
@@ -674,107 +672,6 @@ export default function SukkahGame() {
     setMutedState(next)
   }, [])
 
-  // Wordless 3-step visual progress pill (Spot -> Walls -> Schach)
-  const spotDone = stageUI !== 'spot'
-  const wallsDone = stageUI === 'schach' || stageUI === 'finale'
-  const schachDone = stageUI === 'finale'
-  const stepPill = (
-    <div
-      role="img"
-      aria-label={
-        stageUI === 'spot'
-          ? 'Step 1: Pick a spot under the open sky'
-          : stageUI === 'walls'
-            ? `Step 2: Walls ${wallCountUI} of 3`
-            : stageUI === 'schach'
-              ? `Step 3: Schach ${schachCountUI} of 4`
-              : 'Sukkah complete'
-      }
-      className="flex items-center gap-2 rounded-full px-3 py-1.5"
-      style={{
-        background: dark ? 'rgba(20, 22, 42, 0.72)' : 'rgba(255, 250, 238, 0.88)',
-        border: dark ? '1.5px solid rgba(255, 228, 178, 0.34)' : '1.5px solid rgba(255, 255, 255, 0.88)',
-        boxShadow: '0 6px 18px rgba(32, 24, 16, 0.18)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
-      }}
-    >
-      {/* Step 1: Open Sky Sun */}
-      <span
-        className={`flex h-7 w-7 items-center justify-center rounded-full transition-all duration-200 ${
-          stageUI === 'spot' ? 'scale-110' : ''
-        }`}
-        style={{
-          background: spotDone ? '#10b981' : stageUI === 'spot' ? '#f59e0b' : 'rgba(120,80,40,0.14)',
-          color: spotDone || stageUI === 'spot' ? '#fffdf6' : '#785a3c',
-        }}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
-          <circle cx="12" cy="12" r="4.5" fill="currentColor" fillOpacity="0.3" />
-          <path d="M12 2.5v2.5M12 19v2.5M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M2.5 12H5M19 12h2.5M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8" />
-        </svg>
-      </span>
-
-      <span aria-hidden="true" className="h-0.5 w-2 rounded-full bg-current opacity-25" />
-
-      {/* Step 2: 3 Walls */}
-      <span
-        className={`flex h-7 items-center gap-1 rounded-full px-2 transition-all duration-200 ${
-          stageUI === 'walls' ? 'scale-105' : ''
-        }`}
-        style={{
-          background: wallsDone ? '#10b981' : stageUI === 'walls' ? '#d97706' : 'rgba(120,80,40,0.14)',
-          color: wallsDone || stageUI === 'walls' ? '#fffdf6' : '#785a3c',
-        }}
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="5" width="18" height="14" rx="2" />
-          <path d="M3 10h18M3 15h18M12 5v5M8 10v5M16 10v5M12 15v4" />
-        </svg>
-        {stageUI === 'walls' && (
-          <span className="flex gap-0.5">
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: i < wallCountUI ? '#fef08a' : 'rgba(255,255,255,0.35)' }}
-              />
-            ))}
-          </span>
-        )}
-      </span>
-
-      <span aria-hidden="true" className="h-0.5 w-2 rounded-full bg-current opacity-25" />
-
-      {/* Step 3: 4 Schach Bays */}
-      <span
-        className={`flex h-7 items-center gap-1 rounded-full px-2 transition-all duration-200 ${
-          stageUI === 'schach' ? 'scale-105' : ''
-        }`}
-        style={{
-          background: schachDone ? '#10b981' : stageUI === 'schach' ? '#16a34a' : 'rgba(120,80,40,0.14)',
-          color: schachDone || stageUI === 'schach' ? '#fffdf6' : '#785a3c',
-        }}
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 19C7 11 12 6 20 5c-1 8-6 13-14 14Z" />
-          <path d="M5 19c4-4 8-7 13-11" />
-        </svg>
-        {stageUI === 'schach' && (
-          <span className="flex gap-0.5">
-            {[0, 1, 2, 3].map((i) => (
-              <span
-                key={i}
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: i < schachCountUI ? '#fef08a' : 'rgba(255,255,255,0.35)' }}
-              />
-            ))}
-          </span>
-        )}
-      </span>
-    </div>
-  )
-
   return (
     <div
       style={{
@@ -804,7 +701,6 @@ export default function SukkahGame() {
         onToggleMute={toggleMute}
         onRestart={restart}
         won={isWon}
-        leftSlot={stepPill}
         statusMessage={status}
       />
     </div>
