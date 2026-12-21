@@ -6,35 +6,22 @@ import {
   mulberry32,
   roundRectPath,
   softShadow,
-  type OffscreenCache,
   type FestoonSpan,
+  type OffscreenCache,
 } from '../../engine'
-import { ITEM_BY_ID, type ItemId, type ItemRole, SPRITE_H, SPRITE_W } from './items'
-import { BALCONY_SHADOW, GROUND_Y, ROOF_SLOTS, WALL_SLOTS, type SlotDef } from './layout'
+import { ITEM_BY_ID, SPRITE_H, SPRITE_W, type ItemId, type ItemRole } from './items'
+import {
+  BUILD_SPOTS,
+  getPavilionGeometry,
+  type BuildSpot,
+  type BuildSpotId,
+  type PavilionGeometry,
+  type Pt,
+  type SlotDef,
+} from './layout'
 
-type Pt = [number, number]
+export type WallMaterial = 'wood-panels' | 'stone' | 'bricks' | 'tied-curtain' | 'metal-wall'
 
-/** Perspective faces of the three walls (front edge outward). */
-const WALL_QUADS: Record<string, Pt[]> = {
-  'wall-left': [
-    [218, 262],
-    [300, 292],
-    [300, 514],
-    [218, GROUND_Y],
-  ],
-  'wall-back': [
-    [300, 292],
-    [555, 292],
-    [555, 514],
-    [300, 514],
-  ],
-  'wall-right': [
-    [555, 292],
-    [642, 262],
-    [642, GROUND_Y],
-    [555, 514],
-  ],
-}
 /** Darkening per wall face for lighting (sun from upper-left). */
 const WALL_SHADE: Record<string, number> = {
   'wall-left': 0.2,
@@ -43,29 +30,45 @@ const WALL_SHADE: Record<string, number> = {
 }
 
 export interface PavilionFrame {
-  slots: Readonly<Record<string, string | null | undefined>>
+  geo: PavilionGeometry
+  /** 0..1 spring entrance when the wooden frame first pops into place. */
+  framePop: number
+  slots: Readonly<Record<string, ItemId | null | undefined>>
   /** Seconds since each slot was filled (for the settle pop). */
   ages: Readonly<Record<string, number>>
   images: Partial<Record<ItemId, HTMLImageElement>>
-  /** Hand-painted watercolor wall panels for wood-panels, stone, bricks. */
-  wallTextures?: Partial<Record<Material, HTMLImageElement>>
+  /** Hand-painted watercolor wall panels for all 5 kosher wall materials. */
+  wallTextures?: Partial<Record<WallMaterial, HTMLImageElement>>
   /** Hand-painted Sukkah hanging ornaments for night finale (drawn inside pavilion). */
   ornaments?: { pomegranate?: HTMLImageElement; etrog?: HTMLImageElement }
   time: number
   /** 0 day … 1 night. */
   night: number
-  /** Role of the item currently being dragged, if any. */
-  dragRole: ItemRole | null
+  /** Which slot kind is currently active/highlighted. */
+  activeRole: ItemRole | null
+  /** Whether the user is actively dragging an item of activeRole. */
+  draggingActive: boolean
 }
 
-// ---------------------------------------------------------------- textures
+export interface SkyBlockAnim {
+  spot: BuildSpot
+  t0: number
+}
 
-type Material = 'wood-panels' | 'stone' | 'bricks'
+export interface WindGustAnim {
+  x: number
+  y: number
+  dir: -1 | 1
+  t0: number
+}
+
+// ---------------------------------------------------------------- fallback textures
+
 const TEX_W = 360
 const TEX_H = 300
-const textures = new Map<Material, OffscreenCache>()
+const textures = new Map<WallMaterial, OffscreenCache>()
 
-function getTexture(m: Material): OffscreenCache {
+function getTexture(m: WallMaterial): OffscreenCache {
   const hit = textures.get(m)
   if (hit) return hit
   const tex = createOffscreenCache(TEX_W, TEX_H, (c, w, h) => paintMaterial(c, m, w, h))
@@ -73,43 +76,44 @@ function getTexture(m: Material): OffscreenCache {
   return tex
 }
 
-function paintMaterial(c: CanvasRenderingContext2D, m: Material, w: number, h: number): void {
+function paintMaterial(c: CanvasRenderingContext2D, m: WallMaterial, w: number, h: number): void {
   const rng = mulberry32(m.length * 977 + 13)
+  if (m === 'tied-curtain') {
+    c.fillStyle = '#f6eedc'
+    c.fillRect(0, 0, w, h)
+    const stripeW = 28
+    for (let x = 0; x < w; x += stripeW * 2) {
+      c.fillStyle = '#5c84b2'
+      c.fillRect(x + 8, 0, stripeW * 0.72, h)
+    }
+    c.fillStyle = '#b4824c'
+    c.fillRect(0, 0, w, 14)
+    c.fillRect(0, h - 14, w, 14)
+    return
+  }
+  if (m === 'metal-wall') {
+    const ribW = 22
+    for (let x = 0; x < w; x += ribW) {
+      const g = c.createLinearGradient(x, 0, x + ribW, 0)
+      g.addColorStop(0, '#8d969e')
+      g.addColorStop(0.45, '#cfd6dc')
+      g.addColorStop(1, '#7a838c')
+      c.fillStyle = g
+      c.fillRect(x, 0, ribW, h)
+    }
+    return
+  }
   if (m === 'wood-panels') {
     const rowH = 24
-    for (let y = 0, r = 0; y < h; y += rowH, r++) {
+    for (let y = 0; y < h; y += rowH) {
       const g = c.createLinearGradient(0, y, 0, y + rowH)
       const tone = 0.9 + rng() * 0.18
       g.addColorStop(0, `rgb(${Math.round(214 * tone)}, ${Math.round(160 * tone)}, ${Math.round(96 * tone)})`)
       g.addColorStop(1, `rgb(${Math.round(172 * tone)}, ${Math.round(118 * tone)}, ${Math.round(66 * tone)})`)
       c.fillStyle = g
       c.fillRect(0, y, w, rowH)
-      // horizontal grain
-      c.strokeStyle = 'rgba(96, 58, 28, 0.28)'
-      c.lineWidth = 1
-      for (let k = 0; k < 4; k++) {
-        const gy = y + 4 + rng() * (rowH - 8)
-        c.beginPath()
-        c.moveTo(rng() * 40, gy)
-        c.bezierCurveTo(w * 0.3, gy + (rng() - 0.5) * 4, w * 0.7, gy + (rng() - 0.5) * 4, w - rng() * 40, gy)
-        c.stroke()
-      }
-      // groove
-      c.fillStyle = 'rgba(52, 28, 12, 0.55)'
+      c.fillStyle = 'rgba(52, 28, 12, 0.5)'
       c.fillRect(0, y + rowH - 2, w, 2)
-      c.fillStyle = 'rgba(255, 224, 170, 0.35)'
-      c.fillRect(0, y, w, 1.5)
-      // brass nailheads
-      for (const nx of [14, w - 14]) {
-        c.fillStyle = '#e6bd62'
-        c.beginPath()
-        c.arc(nx, y + rowH / 2, 2.4, 0, Math.PI * 2)
-        c.fill()
-        c.fillStyle = 'rgba(255, 246, 200, 0.8)'
-        c.beginPath()
-        c.arc(nx - 0.7, y + rowH / 2 - 0.8, 0.9, 0, Math.PI * 2)
-        c.fill()
-      }
     }
     return
   }
@@ -127,14 +131,6 @@ function paintMaterial(c: CanvasRenderingContext2D, m: Material, w: number, h: n
         c.fillStyle = palette[Math.floor(rng() * palette.length)]
         roundRectPath(c, x + 2, y + 2, bw - 4, rh - 4, 4)
         c.fill()
-        c.fillStyle = 'rgba(255, 252, 232, 0.35)'
-        c.fillRect(x + 5, y + 4, bw - 10, 3)
-        c.fillStyle = 'rgba(120, 92, 52, 0.25)'
-        c.fillRect(x + 4, y + rh - 7, bw - 8, 3)
-        for (let k = 0; k < 7; k++) {
-          c.fillStyle = 'rgba(130, 100, 60, 0.22)'
-          c.fillRect(x + 6 + rng() * (bw - 12), y + 8 + rng() * (rh - 16), 1.6, 1.6)
-        }
         x += bw
       }
       y += rh
@@ -152,14 +148,6 @@ function paintMaterial(c: CanvasRenderingContext2D, m: Material, w: number, h: n
     for (let x = -(r % 2) * (brickW / 2); x < w; x += brickW) {
       c.fillStyle = colors[Math.floor(rng() * colors.length)]
       c.fillRect(x + 1.5, y + 1.5, brickW - 3, brickH - 3)
-      c.fillStyle = 'rgba(255, 210, 170, 0.22)'
-      c.fillRect(x + 1.5, y + 1.5, brickW - 3, 2.2)
-      c.fillStyle = 'rgba(70, 24, 12, 0.28)'
-      c.fillRect(x + 1.5, y + brickH - 4, brickW - 3, 2.5)
-      for (let k = 0; k < 3; k++) {
-        c.fillStyle = 'rgba(70, 30, 18, 0.25)'
-        c.fillRect(x + 4 + rng() * (brickW - 8), y + 4 + rng() * (brickH - 8), 1.5, 1.5)
-      }
     }
   }
 }
@@ -189,24 +177,10 @@ function drawPost(ctx: CanvasRenderingContext2D, x: number, top: number, bottom:
   ctx.strokeStyle = 'rgba(60, 34, 16, 0.55)'
   ctx.lineWidth = 1.4
   ctx.stroke()
-  ctx.strokeStyle = 'rgba(70, 40, 18, 0.3)'
-  ctx.lineWidth = 1
-  for (let i = 0; i < 3; i++) {
-    const gx = x - w / 4 + i * (w / 4)
-    ctx.beginPath()
-    ctx.moveTo(gx, top + 6)
-    ctx.lineTo(gx + 1, bottom - 6)
-    ctx.stroke()
-  }
-  // brass bracket pegs
   for (const py of [top + 14, bottom - 18]) {
     ctx.fillStyle = '#e6bd62'
     ctx.beginPath()
-    ctx.arc(x, py, 3.2, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = 'rgba(255, 246, 200, 0.85)'
-    ctx.beginPath()
-    ctx.arc(x - 1, py - 1, 1.1, 0, Math.PI * 2)
+    ctx.arc(x, py, 3, 0, Math.PI * 2)
     ctx.fill()
   }
 }
@@ -232,22 +206,25 @@ function drawBeam(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: num
 
 function drawSlotOutline(
   ctx: CanvasRenderingContext2D,
+  geo: PavilionGeometry,
   slot: SlotDef,
   time: number,
   emphasis: number,
 ): void {
-  const pulse = 0.5 + 0.5 * Math.sin(time * 3.2)
+  if (emphasis <= 0.02) return
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3.4)
   ctx.save()
   ctx.setLineDash([10, 8])
   ctx.lineDashOffset = -time * 16
-  ctx.lineWidth = 2.4 + emphasis * 1.6
-  ctx.strokeStyle = `rgba(255, 244, 196, ${0.2 + emphasis * (0.45 + 0.25 * pulse)})`
-  ctx.fillStyle = `rgba(255, 238, 170, ${emphasis * (0.1 + 0.06 * pulse)})`
-  const q = WALL_QUADS[slot.id]
+  ctx.lineWidth = 2.4 + emphasis * 1.4
+  ctx.strokeStyle = `rgba(255, 246, 204, ${0.35 + emphasis * (0.4 + 0.22 * pulse)})`
+  ctx.fillStyle = `rgba(255, 240, 175, ${emphasis * (0.12 + 0.07 * pulse)})`
+  const q = geo.wallQuads[slot.id]
   if (q) {
     quadPath(ctx, q)
   } else {
-    roundRectPath(ctx, slot.cx - 49, 232, 98, 56, 14)
+    const hw = geo.bayW * 0.47
+    roundRectPath(ctx, slot.cx - hw, geo.eaveY - 28, hw * 2, 54, 14)
   }
   ctx.fill()
   ctx.stroke()
@@ -256,14 +233,15 @@ function drawSlotOutline(
 
 function drawWall(
   ctx: CanvasRenderingContext2D,
+  geo: PavilionGeometry,
   slot: SlotDef,
-  itemId: string,
+  itemId: ItemId,
   age: number,
   night: number,
   painted?: HTMLImageElement,
 ): void {
-  const q = WALL_QUADS[slot.id]
-  const material = itemId as Material
+  const q = geo.wallQuads[slot.id]
+  const material = itemId as WallMaterial
   const usePainted = painted && painted.complete && painted.naturalWidth > 0
   const texSrc: CanvasImageSource = usePainted ? painted : getTexture(material).canvas
   const srcW = usePainted ? painted.naturalWidth : TEX_W
@@ -288,36 +266,24 @@ function drawWall(
   if (slot.id === 'wall-back') {
     ctx.drawImage(texSrc, minX, minY, bw, bh)
   } else {
-    // squash texture so coursing follows the perspective slope
-    const inset = Math.round(srcW * 0.1)
+    const inset = Math.round(srcW * 0.08)
     ctx.drawImage(texSrc, inset, 0, srcW - inset * 2, srcH, minX, minY, bw, bh)
   }
-  // face shading
+  // directional face shade
   ctx.fillStyle = `rgba(30, 18, 10, ${WALL_SHADE[slot.id]})`
   ctx.fillRect(minX, minY, bw, bh)
-  // roof/eave shadow
-  const eave = ctx.createLinearGradient(0, minY, 0, minY + 70)
-  eave.addColorStop(0, 'rgba(24, 14, 8, 0.4)')
+  // top eave shadow
+  const eave = ctx.createLinearGradient(0, minY, 0, minY + 66)
+  eave.addColorStop(0, 'rgba(24, 14, 8, 0.36)')
   eave.addColorStop(1, 'rgba(24, 14, 8, 0)')
   ctx.fillStyle = eave
-  ctx.fillRect(minX, minY, bw, 70)
+  ctx.fillRect(minX, minY, bw, 66)
   // ground contact
-  const gr = ctx.createLinearGradient(0, maxY - 36, 0, maxY)
+  const gr = ctx.createLinearGradient(0, maxY - 34, 0, maxY)
   gr.addColorStop(0, 'rgba(24, 14, 8, 0)')
-  gr.addColorStop(1, 'rgba(24, 14, 8, 0.32)')
+  gr.addColorStop(1, 'rgba(24, 14, 8, 0.3)')
   ctx.fillStyle = gr
-  ctx.fillRect(minX, maxY - 36, bw, 36)
-  if (material === 'wood-panels') {
-    // sunlit beam slanting across the boards
-    ctx.fillStyle = 'rgba(255, 236, 170, 0.14)'
-    ctx.beginPath()
-    ctx.moveTo(minX + bw * 0.1, minY)
-    ctx.lineTo(minX + bw * 0.38, minY)
-    ctx.lineTo(minX + bw * 0.12, maxY)
-    ctx.lineTo(minX - bw * 0.16, maxY)
-    ctx.closePath()
-    ctx.fill()
-  }
+  ctx.fillRect(minX, maxY - 34, bw, 34)
   if (night > 0) {
     ctx.fillStyle = `rgba(16, 20, 52, ${0.34 * night})`
     ctx.fillRect(minX, minY, bw, bh)
@@ -331,241 +297,483 @@ function drawWall(
 
 function drawSchachBay(
   ctx: CanvasRenderingContext2D,
+  geo: PavilionGeometry,
   slot: SlotDef,
   itemId: ItemId,
   img: HTMLImageElement | undefined,
   age: number,
   time: number,
+  night: number,
 ): void {
   const idx = Number(slot.id.split('-')[1])
   const s = popScale(age)
   const alpha = Math.min(1, age / 0.18)
   const sway = Math.sin(time * 0.8 + idx * 1.3) * 0.01
-  const w = 156
+  const w = 148
   const h = (w * SPRITE_H) / SPRITE_W
   ctx.save()
   ctx.globalAlpha = alpha
   if (img) {
-    // Lush horizontal overlapping bundles resting cleanly atop the roof rafters & front beam
     const layers: Array<[number, number, number, number]> = [
-      [-22, 4, -0.1, 0.92],
-      [22, 3, 0.09, 0.93],
-      [0, -4, idx % 2 ? 0.04 : -0.04, 0.98],
+      [-20, 4, -0.09, 0.9],
+      [20, 3, 0.08, 0.91],
+      [0, -4, idx % 2 ? 0.04 : -0.04, 0.96],
     ]
     for (const [dx, dy, rot, sc] of layers) {
       ctx.save()
-      ctx.translate(slot.cx + dx, slot.cy + 2 + dy)
+      ctx.translate(slot.cx + dx, slot.cy + 4 + dy)
       ctx.rotate(rot + sway)
-      ctx.scale(sc * s, sc * s * 0.78)
+      ctx.scale(sc * s, sc * s * 0.76)
       ctx.drawImage(img, -w / 2, -h / 2, w, h)
       ctx.restore()
     }
   } else {
     ctx.fillStyle = ITEM_BY_ID[itemId].valid ? '#5b7a3a' : '#888'
-    roundRectPath(ctx, slot.cx - 52, slot.cy - 22, 104, 44, 14)
+    roundRectPath(ctx, slot.cx - 48, slot.cy - 20, 96, 40, 14)
     ctx.fill()
   }
-  ctx.restore()
-}
 
-/** Soft shadow cast by filled roof bays onto the walls beneath, with sky gaps. */
-function drawSchachShadow(ctx: CanvasRenderingContext2D, slot: SlotDef, time: number): void {
-  const x0 = slot.cx - 52
-  const g = ctx.createLinearGradient(0, 288, 0, 352)
-  g.addColorStop(0, 'rgba(18, 36, 18, 0.34)')
-  g.addColorStop(1, 'rgba(18, 36, 18, 0)')
-  ctx.fillStyle = g
-  ctx.fillRect(x0, 288, 104, 64)
-  // sky gaps: warm dapples between fronds
-  ctx.fillStyle = 'rgba(255, 238, 170, 0.22)'
-  const idx = Number(slot.id.split('-')[1])
-  for (let i = 0; i < 4; i++) {
-    const gx = x0 + 12 + i * 24 + Math.sin(time * 0.6 + i + idx) * 2
-    ctx.beginPath()
-    ctx.ellipse(gx, 304 + (i % 2) * 10, 5, 3, 0.3, 0, Math.PI * 2)
-    ctx.fill()
-  }
-}
-
-// ---------------------------------------------------------------- public
-
-export function drawPavilion(ctx: CanvasRenderingContext2D, f: PavilionFrame): void {
-  // ground shadow & clearing pad
-  softShadow(ctx, 436, GROUND_Y - 2, 250, 22, 0.34)
-
-  // back posts + back/side beams
-  drawPost(ctx, 300, 284, 516, 12)
-  drawPost(ctx, 555, 284, 516, 12)
-  drawBeam(ctx, 296, 286, 560, 286, 10)
-
-  // empty slot guides (under filled materials)
-  for (const slot of WALL_SLOTS) {
-    if (f.slots[slot.id]) continue
-    drawSlotOutline(ctx, slot, f.time, f.dragRole === 'wall' ? 1 : 0)
-  }
-
-  // filled walls: back first
-  for (const id of ['wall-back', 'wall-left', 'wall-right']) {
-    const slot = WALL_SLOTS.find((s) => s.id === id)
-    const item = f.slots[id]
-    if (slot && item) {
-      drawWall(ctx, slot, item, f.ages[id] ?? 1, f.night, f.wallTextures?.[item as Material])
-    }
-  }
-
-  // side beams
-  drawBeam(ctx, 213, 256, 300, 288, 10)
-  drawBeam(ctx, 558, 288, 647, 256, 10)
-
-  // roof rafters across the open span
-  ctx.strokeStyle = '#8a5b34'
-  ctx.lineWidth = 5
-  ctx.lineCap = 'round'
-  for (let i = 0; i <= 4; i++) {
-    const rx = 220 + i * 105
-    ctx.beginPath()
-    ctx.moveTo(rx, 256)
-    ctx.lineTo(rx + (rx < 430 ? 4 : -4), 288)
-    ctx.stroke()
-  }
-
-  for (const slot of ROOF_SLOTS) {
-    const item = f.slots[slot.id]
-    if (item) drawSchachShadow(ctx, slot, f.time)
-  }
-
-  // Interior finale garlands, paper chains, and warm interior glow hang INSIDE the sukkah
-  // (behind the front posts, front beam, and schach canopy).
-  if (f.night > 0.01) {
-    drawInteriorFinale(ctx, f.time, f.night, f.ornaments)
-  }
-
-  for (const slot of ROOF_SLOTS) {
-    if (f.slots[slot.id]) continue
-    drawSlotOutline(ctx, slot, f.time, f.dragRole === 'schach' ? 1 : 0)
-  }
-
-  // Front posts & foot plates sit cleanly beneath the front beam and schach canopy.
-  drawPost(ctx, 220, 254, GROUND_Y + 4, 16)
-  drawPost(ctx, 640, 254, GROUND_Y + 4, 16)
-  ctx.fillStyle = 'rgba(60, 40, 24, 0.7)'
-  for (const px of [220, 640]) {
-    ctx.beginPath()
-    ctx.ellipse(px, GROUND_Y + 5, 15, 5, 0, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  // Front top beam rests on the front posts; schach drapes naturally over the top.
-  drawBeam(ctx, 205, 256, 655, 256, 15)
-  for (const slot of ROOF_SLOTS) {
-    const item = f.slots[slot.id] as ItemId | null | undefined
-    if (item) drawSchachBay(ctx, slot, item, f.images[item], f.ages[slot.id] ?? 1, f.time)
-  }
-}
-
-/** Cool indigo warning wash on the balcony and its cast shadow. */
-export function drawBalconyWarning(ctx: CanvasRenderingContext2D, time: number, strength: number): void {
-  if (strength <= 0.01) return
-  ctx.save()
-  ctx.globalAlpha = Math.min(1, strength)
-  ctx.setLineDash([14, 10])
-  ctx.lineDashOffset = -time * 22
-  ctx.lineWidth = 3
-  const pulse = 0.5 + 0.5 * Math.sin(time * 2.6)
-  for (const r of BALCONY_SHADOW) {
-    roundRectPath(ctx, r.x, r.y, r.w, r.h, 28)
-    ctx.fillStyle = `rgba(54, 62, 150, ${0.16 + 0.07 * pulse})`
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(176, 190, 255, 0.72)'
-    ctx.stroke()
-  }
-  ctx.restore()
-}
-
-/** Interior night finale decorations (glow, paper chains, hanging fruit inside the sukkah). */
-function drawInteriorFinale(
-  ctx: CanvasRenderingContext2D,
-  time: number,
-  night: number,
-  ornaments?: { pomegranate?: HTMLImageElement; etrog?: HTMLImageElement },
-): void {
-  // warm interior glow
-  drawSpriteGlow(ctx, 430, 420, 250, 'amber', 0.55 * night)
-  drawSpriteGlow(ctx, 430, 340, 160, 'gold', 0.4 * night)
-
-  // paper chains
-  const colors = ['#ef5b6c', '#f8c445', '#4fb6e8', '#6cc47a', '#c27be0']
-  ctx.save()
-  ctx.globalAlpha = night
-  for (let c = 0; c < 6; c++) {
-    const x0 = 278 + c * 58
-    const sw = Math.sin(time * 1.1 + c * 1.7) * 3
-    const links = 4 + (c % 3)
-    for (let i = 0; i < links; i++) {
-      const lx = x0 + sw * (i / links)
-      const ly = 296 + i * 15
-      ctx.strokeStyle = colors[(i + c) % colors.length]
-      ctx.lineWidth = 3
+  // Tiny twinkling starlight glints peeking through the natural schach gaps at night!
+  if (night > 0.25) {
+    const starAlpha = (night - 0.25) / 0.75
+    ctx.fillStyle = '#fff9d6'
+    for (let k = 0; k < 3; k++) {
+      const tw = 0.45 + 0.55 * Math.sin(time * 3.1 + idx * 2.3 + k * 1.9)
+      ctx.globalAlpha = starAlpha * tw * 0.9
+      const sx = slot.cx - 24 + k * 24
+      const sy = geo.eaveY - 12 + (k % 2) * 8
       ctx.beginPath()
-      ctx.ellipse(lx, ly, 5.5, 8.5, 0, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-  }
-
-  // pomegranate / etrog garland hanging inside under the back/interior rafters
-  for (let i = 0; i < 6; i++) {
-    const gx = 300 + i * 52
-    const sw = Math.sin(time * 1.3 + i * 0.9) * 2.5
-    const gy = 336 + (i % 3) * 16
-    ctx.strokeStyle = 'rgba(70, 48, 24, 0.7)'
-    ctx.lineWidth = 1.3
-    ctx.beginPath()
-    ctx.moveTo(gx, 286)
-    ctx.lineTo(gx + sw, gy + 6)
-    ctx.stroke()
-    const pom = i % 2 === 0
-    const spr = pom ? ornaments?.pomegranate : ornaments?.etrog
-    if (spr && spr.complete && spr.naturalWidth > 0) {
-      const dh = 40
-      const dw = dh * (spr.naturalWidth / spr.naturalHeight)
-      ctx.save()
-      ctx.translate(gx + sw, gy)
-      ctx.rotate(sw * 0.03)
-      ctx.drawImage(spr, -dw * 0.5, 0, dw, dh)
-      ctx.restore()
-    } else {
-      ctx.fillStyle = pom ? '#c43a3f' : '#e8d65a'
-      ctx.beginPath()
-      if (pom) ctx.arc(gx + sw, gy + 14, 9, 0, Math.PI * 2)
-      else ctx.ellipse(gx + sw, gy + 15, 7, 11, 0, 0, Math.PI * 2)
+      ctx.arc(sx, sy, 2.2, 0, Math.PI * 2)
       ctx.fill()
     }
   }
   ctx.restore()
 }
 
-/** Exterior night finale festoon string lights draped cleanly along the front eave. */
+function drawSchachShadow(ctx: CanvasRenderingContext2D, geo: PavilionGeometry, slot: SlotDef, time: number): void {
+  const hw = geo.bayW * 0.5
+  const top = geo.backTopY - 2
+  const g = ctx.createLinearGradient(0, top, 0, top + 60)
+  g.addColorStop(0, 'rgba(18, 36, 18, 0.34)')
+  g.addColorStop(1, 'rgba(18, 36, 18, 0)')
+  ctx.fillStyle = g
+  ctx.fillRect(slot.cx - hw, top, hw * 2, 60)
+  ctx.fillStyle = 'rgba(255, 238, 170, 0.22)'
+  const idx = Number(slot.id.split('-')[1])
+  for (let i = 0; i < 4; i++) {
+    const gx = slot.cx - hw + 10 + i * (hw * 0.48) + Math.sin(time * 0.6 + i + idx) * 2
+    ctx.beginPath()
+    ctx.ellipse(gx, top + 14 + (i % 2) * 10, 4.5, 2.8, 0.3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+}
+
+// ---------------------------------------------------------------- Step 1: Spot Selection
+
+/** Draw a lightweight preview silhouette of the wooden sukkah frame at a candidate spot. */
+function drawGhostFrame(ctx: CanvasRenderingContext2D, spot: BuildSpot, alpha: number): void {
+  const geo = getPavilionGeometry(spot.cx, spot.groundY)
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.strokeStyle = '#fff5cf'
+  ctx.lineWidth = 4
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.setLineDash([10, 7])
+  // Back frame
+  ctx.strokeRect(
+    geo.backLeftX,
+    geo.backTopY,
+    geo.backRightX - geo.backLeftX,
+    geo.backBottomY - geo.backTopY,
+  )
+  // Front posts & beam
+  ctx.beginPath()
+  ctx.moveTo(geo.frontLeftX, geo.groundY)
+  ctx.lineTo(geo.frontLeftX, geo.eaveY)
+  ctx.lineTo(geo.frontRightX, geo.eaveY)
+  ctx.lineTo(geo.frontRightX, geo.groundY)
+  // Side roof rails
+  ctx.moveTo(geo.frontLeftX, geo.eaveY)
+  ctx.lineTo(geo.backLeftX, geo.backTopY)
+  ctx.moveTo(geo.frontRightX, geo.eaveY)
+  ctx.lineTo(geo.backRightX, geo.backTopY)
+  ctx.stroke()
+  ctx.restore()
+}
+
+export function drawBuildSpots(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  hoveredId: BuildSpotId | null,
+  rejectedIds: ReadonlySet<BuildSpotId>,
+): void {
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3.1)
+
+  for (const spot of BUILD_SPOTS) {
+    const isHovered = hoveredId === spot.id
+    const isRejected = rejectedIds.has(spot.id)
+
+    ctx.save()
+    // Warm ground pad ellipse on the grass / patio
+    const rx = isHovered ? 82 : 74
+    const ry = isHovered ? 28 : 25
+    const cy = spot.groundY - 6
+
+    const fillG = ctx.createRadialGradient(spot.cx, cy, 8, spot.cx, cy, rx)
+    if (isRejected) {
+      fillG.addColorStop(0, 'rgba(239, 68, 68, 0.2)')
+      fillG.addColorStop(1, 'rgba(239, 68, 68, 0.03)')
+    } else if (isHovered) {
+      fillG.addColorStop(0, 'rgba(255, 245, 190, 0.55)')
+      fillG.addColorStop(1, 'rgba(255, 226, 130, 0.14)')
+    } else {
+      fillG.addColorStop(0, `rgba(255, 246, 200, ${0.34 + 0.12 * pulse})`)
+      fillG.addColorStop(1, 'rgba(255, 224, 130, 0.08)')
+    }
+    ctx.fillStyle = fillG
+    ctx.beginPath()
+    ctx.ellipse(spot.cx, cy, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Dashed rim
+    ctx.setLineDash([10, 7])
+    ctx.lineDashOffset = -time * 18
+    ctx.lineWidth = isHovered ? 3.5 : 2.6
+    ctx.strokeStyle = isRejected
+      ? 'rgba(248, 113, 113, 0.65)'
+      : isHovered
+        ? 'rgba(255, 250, 214, 0.98)'
+        : `rgba(255, 244, 186, ${0.65 + 0.25 * pulse})`
+    ctx.beginPath()
+    ctx.ellipse(spot.cx, cy, rx, ry, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    // Friendly miniature sukkah-frame badge floating gently above the pad
+    const bob = Math.sin(time * 2.6 + spot.cx * 0.02) * 4
+    const bx = spot.cx
+    const by = cy - 32 + bob
+    ctx.fillStyle = isRejected ? 'rgba(185, 28, 28, 0.85)' : 'rgba(255, 250, 234, 0.94)'
+    ctx.strokeStyle = isRejected ? '#fecaca' : '#b45309'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.arc(bx, by, isHovered ? 23 : 20, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    if (isRejected) {
+      // Crisp X icon on spots already checked and found blocked
+      ctx.strokeStyle = '#fff5f5'
+      ctx.lineWidth = 3.2
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(bx - 7, by - 7)
+      ctx.lineTo(bx + 7, by + 7)
+      ctx.moveTo(bx + 7, by - 7)
+      ctx.lineTo(bx - 7, by + 7)
+      ctx.stroke()
+    } else {
+      // Tiny wooden sukkah silhouette icon inside the pin
+      ctx.strokeStyle = '#92400e'
+      ctx.lineWidth = 2.4
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(bx - 9, by + 8)
+      ctx.lineTo(bx - 9, by - 4)
+      ctx.lineTo(bx + 9, by - 4)
+      ctx.lineTo(bx + 9, by + 8)
+      ctx.stroke()
+      ctx.strokeStyle = '#3f8a36'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(bx - 11, by - 6)
+      ctx.lineTo(bx + 11, by - 6)
+      ctx.stroke()
+    }
+    ctx.restore()
+
+    if (isHovered && !isRejected) {
+      drawGhostFrame(ctx, spot, 0.58)
+    }
+  }
+}
+
+/**
+ * Animated sky-ray obstruction indicator: shoots golden-red rays straight up from a
+ * blocked spot so the player literally sees the tree branches or porch roof blocking the sky!
+ */
+export function drawSkyBlockEffect(ctx: CanvasRenderingContext2D, anim: SkyBlockAnim, now: number): void {
+  const dur = 1.35
+  const u = (now - anim.t0) / dur
+  if (u <= 0 || u >= 1) return
+  const spot = anim.spot
+  const blockY = spot.blockerY ?? 290
+  const startY = spot.groundY - 12
+  const fade = u < 0.72 ? 1 : 1 - (u - 0.72) / 0.28
+  const reach = Math.min(1, u / 0.28)
+  const tipY = startY + (blockY - startY) * reach
+
+  ctx.save()
+  ctx.globalAlpha = fade
+
+  // 5 vertical sky-check beams hitting the overhang / tree canopy
+  for (let i = -2; i <= 2; i++) {
+    const rx = spot.cx + i * 28
+    const g = ctx.createLinearGradient(0, startY, 0, blockY)
+    g.addColorStop(0, 'rgba(255, 224, 130, 0.15)')
+    g.addColorStop(0.7, 'rgba(251, 146, 60, 0.7)')
+    g.addColorStop(1, 'rgba(239, 68, 68, 0.92)')
+    ctx.strokeStyle = g
+    ctx.lineWidth = 4
+    ctx.setLineDash([10, 8])
+    ctx.lineDashOffset = -now * 90
+    ctx.beginPath()
+    ctx.moveTo(rx, startY)
+    ctx.lineTo(rx, tipY)
+    ctx.stroke()
+  }
+  ctx.setLineDash([])
+
+  // Bold impact barrier right under the porch roof or tree canopy
+  if (reach >= 0.85) {
+    const impactU = Math.min(1, (u - 0.22) / 0.2)
+    const bw = 96 + impactU * 14
+    ctx.strokeStyle = '#ef4444'
+    ctx.lineWidth = 6
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(spot.cx - bw, blockY + 6)
+    ctx.quadraticCurveTo(spot.cx, blockY - 14, spot.cx + bw, blockY + 6)
+    ctx.stroke()
+
+    ctx.strokeStyle = '#fef2f2'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.moveTo(spot.cx - bw + 12, blockY + 4)
+    ctx.quadraticCurveTo(spot.cx, blockY - 10, spot.cx + bw - 12, blockY + 4)
+    ctx.stroke()
+
+    // Bouncing downward chevrons showing sky is blocked
+    const bounce = Math.sin(u * Math.PI * 5) * 6
+    ctx.strokeStyle = '#fca5a5'
+    ctx.lineWidth = 3.2
+    for (const dx of [-36, 0, 36]) {
+      ctx.beginPath()
+      ctx.moveTo(spot.cx + dx - 8, blockY + 20 + bounce)
+      ctx.lineTo(spot.cx + dx, blockY + 29 + bounce)
+      ctx.lineTo(spot.cx + dx + 8, blockY + 20 + bounce)
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+/** Playful swirling storybook wind ribbons blowing across the sukkah when a flimsy wall is rejected. */
+export function drawWindGust(ctx: CanvasRenderingContext2D, anim: WindGustAnim, now: number): void {
+  const dur = 0.85
+  const u = (now - anim.t0) / dur
+  if (u <= 0 || u >= 1) return
+  const fade = Math.sin(u * Math.PI)
+
+  ctx.save()
+  ctx.globalAlpha = fade * 0.85
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 4; i++) {
+    const y = anim.y - 54 + i * 36
+    const travel = (u - 0.5) * 260 * anim.dir
+    const x0 = anim.x - 110 * anim.dir + travel
+    const x1 = anim.x + 110 * anim.dir + travel
+    const curlX = x1 + 18 * anim.dir
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.92)' : 'rgba(186, 230, 253, 0.88)'
+    ctx.lineWidth = i % 2 === 0 ? 4.5 : 3.2
+    ctx.beginPath()
+    ctx.moveTo(x0, y)
+    ctx.bezierCurveTo(
+      x0 + 70 * anim.dir,
+      y - 16,
+      x1 - 55 * anim.dir,
+      y + 14,
+      x1,
+      y - 4,
+    )
+    // Little storybook swirl loop at tip
+    ctx.quadraticCurveTo(curlX, y - 16, x1 - 4 * anim.dir, y - 22)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// ---------------------------------------------------------------- Main Pavilion
+
+export function drawPavilion(ctx: CanvasRenderingContext2D, f: PavilionFrame): void {
+  const geo = f.geo
+  const pop = f.framePop >= 1 ? 1 : easeOutBack(Math.max(0.01, f.framePop))
+
+  ctx.save()
+  if (pop < 1) {
+    ctx.translate(geo.cx, geo.groundY)
+    ctx.scale(0.86 + 0.14 * pop, pop)
+    ctx.translate(-geo.cx, -geo.groundY)
+  }
+
+  // Ground shadow pad
+  softShadow(ctx, geo.cx, geo.groundY - 2, 232, 20, 0.34)
+
+  // Back posts & back top beam
+  drawPost(ctx, geo.backLeftX, geo.backTopY - 6, geo.backBottomY + 2, 12)
+  drawPost(ctx, geo.backRightX, geo.backTopY - 6, geo.backBottomY + 2, 12)
+  drawBeam(ctx, geo.backLeftX - 4, geo.backTopY - 4, geo.backRightX + 4, geo.backTopY - 4, 10)
+
+  // Empty wall slot guides (visible during walls stage)
+  const wallEmphasis = f.activeRole === 'wall' ? (f.draggingActive ? 1 : 0.6) : 0
+  for (const slot of geo.wallSlots) {
+    if (f.slots[slot.id]) continue
+    drawSlotOutline(ctx, geo, slot, f.time, wallEmphasis)
+  }
+
+  // Filled walls (back first, then sides)
+  for (const id of ['wall-back', 'wall-left', 'wall-right']) {
+    const slot = geo.wallSlots.find((s) => s.id === id)
+    const item = f.slots[id]
+    if (slot && item) {
+      drawWall(ctx, geo, slot, item, f.ages[id] ?? 1, f.night, f.wallTextures?.[item as WallMaterial])
+    }
+  }
+
+  // Side beams
+  drawBeam(ctx, geo.frontLeftX - 6, geo.eaveY, geo.backLeftX, geo.backTopY - 2, 10)
+  drawBeam(ctx, geo.backRightX, geo.backTopY - 2, geo.frontRightX + 6, geo.eaveY, 10)
+
+  // Roof rafters across the open span
+  ctx.strokeStyle = '#8a5b34'
+  ctx.lineWidth = 5
+  ctx.lineCap = 'round'
+  for (let i = 0; i <= 4; i++) {
+    const rx = geo.frontLeftX + i * geo.bayW
+    ctx.beginPath()
+    ctx.moveTo(rx, geo.eaveY)
+    ctx.lineTo(rx + (rx < geo.cx ? 4 : -4), geo.backTopY - 2)
+    ctx.stroke()
+  }
+
+  for (const slot of geo.roofSlots) {
+    if (f.slots[slot.id]) drawSchachShadow(ctx, geo, slot, f.time)
+  }
+
+  // Interior night finale decorations hang INSIDE behind front posts & schach
+  if (f.night > 0.01) {
+    drawInteriorFinale(ctx, geo, f.time, f.night, f.ornaments)
+  }
+
+  // Empty roof slot guides (visible during schach stage)
+  const schachEmphasis = f.activeRole === 'schach' ? (f.draggingActive ? 1 : 0.65) : 0
+  for (const slot of geo.roofSlots) {
+    if (f.slots[slot.id]) continue
+    drawSlotOutline(ctx, geo, slot, f.time, schachEmphasis)
+  }
+
+  // Front posts & foot plates sit cleanly beneath front beam and schach canopy
+  drawPost(ctx, geo.frontLeftX, geo.eaveY - 2, geo.groundY + 4, 15)
+  drawPost(ctx, geo.frontRightX, geo.eaveY - 2, geo.groundY + 4, 15)
+  ctx.fillStyle = 'rgba(60, 40, 24, 0.7)'
+  for (const px of [geo.frontLeftX, geo.frontRightX]) {
+    ctx.beginPath()
+    ctx.ellipse(px, geo.groundY + 5, 14, 5, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Front top beam + schach canopy draped cleanly over the top
+  drawBeam(ctx, geo.frontLeftX - 14, geo.eaveY, geo.frontRightX + 14, geo.eaveY, 14)
+  for (const slot of geo.roofSlots) {
+    const item = f.slots[slot.id]
+    if (item) {
+      drawSchachBay(ctx, geo, slot, item, f.images[item], f.ages[slot.id] ?? 1, f.time, f.night)
+    }
+  }
+
+  ctx.restore()
+}
+
+function drawInteriorFinale(
+  ctx: CanvasRenderingContext2D,
+  geo: PavilionGeometry,
+  time: number,
+  night: number,
+  ornaments?: { pomegranate?: HTMLImageElement; etrog?: HTMLImageElement },
+): void {
+  drawSpriteGlow(ctx, geo.cx, geo.groundY - 110, 235, 'amber', 0.56 * night)
+  drawSpriteGlow(ctx, geo.cx, geo.eaveY + 84, 150, 'gold', 0.4 * night)
+
+  const colors = ['#ef5b6c', '#f8c445', '#4fb6e8', '#6cc47a', '#c27be0']
+  ctx.save()
+  ctx.globalAlpha = night
+  const chainCount = 5
+  for (let c = 0; c < chainCount; c++) {
+    const u = (c + 0.5) / chainCount
+    const x0 = geo.frontLeftX + 42 + u * (geo.frontRightX - geo.frontLeftX - 84)
+    const sw = Math.sin(time * 1.1 + c * 1.7) * 3
+    const links = 4 + (c % 3)
+    for (let i = 0; i < links; i++) {
+      const lx = x0 + sw * (i / links)
+      const ly = geo.backTopY + 6 + i * 15
+      ctx.strokeStyle = colors[(i + c) % colors.length]
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.ellipse(lx, ly, 5.2, 8.2, 0, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+  }
+
+  // Pomegranate / etrog garland hanging inside under the back/interior rafters
+  const ornCount = 5
+  for (let i = 0; i < ornCount; i++) {
+    const u = (i + 0.5) / ornCount
+    const gx = geo.backLeftX + 16 + u * (geo.backRightX - geo.backLeftX - 32)
+    const sw = Math.sin(time * 1.3 + i * 0.9) * 2.5
+    const gy = geo.backTopY + 42 + (i % 3) * 14
+    ctx.strokeStyle = 'rgba(70, 48, 24, 0.7)'
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.moveTo(gx, geo.backTopY - 2)
+    ctx.lineTo(gx + sw, gy + 6)
+    ctx.stroke()
+    const pom = i % 2 === 0
+    const spr = pom ? ornaments?.pomegranate : ornaments?.etrog
+    if (spr && spr.complete && spr.naturalWidth > 0) {
+      const dh = 38
+      const dw = dh * (spr.naturalWidth / spr.naturalHeight)
+      ctx.save()
+      ctx.translate(gx + sw, gy)
+      ctx.rotate(sw * 0.03)
+      ctx.drawImage(spr, -dw * 0.5, 0, dw, dh)
+      ctx.restore()
+    }
+  }
+  ctx.restore()
+}
+
 export function drawFinale(
   ctx: CanvasRenderingContext2D,
+  geo: PavilionGeometry,
   time: number,
   night: number,
 ): void {
   if (night <= 0.01) return
-
-  // festoon string lights along eaves
   const spans: FestoonSpan[] = [
-    { x1: 212, y1: 262, x2: 430, y2: 262, sag: 24 + Math.sin(time * 0.9) * 3, bulbs: 7 },
-    { x1: 430, y1: 262, x2: 648, y2: 262, sag: 24 + Math.sin(time * 0.9 + 1.4) * 3, bulbs: 7 },
-    { x1: 300, y1: 292, x2: 555, y2: 292, sag: 30 + Math.sin(time * 0.8 + 0.6) * 3, bulbs: 8 },
+    { x1: geo.frontLeftX - 6, y1: geo.eaveY + 6, x2: geo.cx, y2: geo.eaveY + 6, sag: 22 + Math.sin(time * 0.9) * 3, bulbs: 7 },
+    { x1: geo.cx, y1: geo.eaveY + 6, x2: geo.frontRightX + 6, y2: geo.eaveY + 6, sag: 22 + Math.sin(time * 0.9 + 1.4) * 3, bulbs: 7 },
+    { x1: geo.backLeftX, y1: geo.backTopY, x2: geo.backRightX, y2: geo.backTopY, sag: 26 + Math.sin(time * 0.8 + 0.6) * 3, bulbs: 7 },
   ]
   drawFestoonLights(ctx, spans, time, night)
 
-  // multi-colour bulb accents
   const kinds = ['crimson', 'emerald', 'blue', 'gold'] as const
-  for (let i = 0; i < 10; i++) {
-    const t = (i + 0.5) / 10
-    const bx = 212 + t * 436
-    const by = 262 + Math.sin(t * Math.PI) * 26 + 10
+  const spanW = geo.frontRightX - geo.frontLeftX + 12
+  for (let i = 0; i < 9; i++) {
+    const t = (i + 0.5) / 9
+    const bx = geo.frontLeftX - 6 + t * spanW
+    const by = geo.eaveY + 6 + Math.sin(t * Math.PI) * 24 + 8
     const tw = 0.7 + 0.3 * Math.sin(time * 2.4 + i * 1.6)
-    drawSpriteGlow(ctx, bx, by, 20, kinds[i % kinds.length], 0.5 * night * tw)
+    drawSpriteGlow(ctx, bx, by, 18, kinds[i % kinds.length], 0.48 * night * tw)
   }
 }

@@ -386,18 +386,31 @@ export const sfx = {
     tone({ freq: 261.63, at: 0.1, dur: 1.5, type: 'triangle', vol: 0.07 })
   },
 
-  placeWall(kind: 'wood' | 'stone' | 'bricks') {
+  placeWall(kind: 'wood' | 'stone' | 'bricks' | 'canvas' | 'metal') {
     if (kind === 'wood') {
       tone({ freq: 210, at: 0, dur: 0.09, type: 'triangle', vol: 0.14, slideTo: 150 })
       noise({ freq: 920, at: 0.01, dur: 0.06, vol: 0.05, q: 1.2 })
     } else if (kind === 'stone') {
       tone({ freq: 145, at: 0, dur: 0.12, type: 'sine', vol: 0.16, slideTo: 95 })
       noise({ freq: 620, at: 0, dur: 0.08, vol: 0.06, q: 0.9 })
+    } else if (kind === 'canvas') {
+      tone({ freq: 320, at: 0, dur: 0.1, type: 'sine', vol: 0.1, slideTo: 260 })
+      tone({ freq: 480, at: 0.04, dur: 0.07, type: 'triangle', vol: 0.06, slideTo: 540 })
+    } else if (kind === 'metal') {
+      tone({ freq: 520, at: 0, dur: 0.11, type: 'triangle', vol: 0.11, slideTo: 420 })
+      tone({ freq: 1040, at: 0, dur: 0.09, type: 'sine', vol: 0.05, slideTo: 880 })
     } else {
       tone({ freq: 290, at: 0, dur: 0.08, type: 'triangle', vol: 0.12, slideTo: 220 })
       noise({ freq: 1450, at: 0.01, dur: 0.05, vol: 0.05, q: 1.4 })
     }
     this.correct()
+  },
+
+  windGust() {
+    // Playful breezy swoop for flimsy walls blowing away (pure tones, zero white-noise hiss)
+    tone({ freq: 290, at: 0, dur: 0.28, type: 'sine', vol: 0.09, slideTo: 620, attack: 0.04 })
+    tone({ freq: 540, at: 0.2, dur: 0.32, type: 'sine', vol: 0.08, slideTo: 240, attack: 0.03 })
+    tone({ freq: 380, at: 0.1, dur: 0.22, type: 'triangle', vol: 0.04, slideTo: 520, attack: 0.04 })
   },
 
   placeSchach() {
