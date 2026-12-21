@@ -159,9 +159,11 @@ function drawFeather(
   y: number,
   rot: number,
   sprite?: HTMLImageElement,
+  flipX = false,
 ): void {
   ctx.save()
   ctx.translate(x, y)
+  if (flipX) ctx.scale(-1, 1)
   ctx.rotate(rot)
   if (sprite && sprite.complete && sprite.naturalWidth > 0) {
     const dh = 96
@@ -216,9 +218,11 @@ function drawCandle(
   y: number,
   time: number,
   sprite?: HTMLImageElement,
+  rot = 0,
 ): void {
   ctx.save()
   ctx.translate(x, y)
+  ctx.rotate(rot)
   const fl = 1 + Math.sin(time * 9) * 0.07 + Math.sin(time * 15.3) * 0.04
   const sway = Math.sin(time * 6.3) * 1.6
   if (sprite && sprite.complete && sprite.naturalWidth > 0) {
@@ -874,18 +878,24 @@ export default function PesachGame() {
 
       if (g.phase === 'search') {
         g.particles.draw(ctx, time)
-        // Candle & feather tool.
+        // Candle & feather tool framed symmetrically around the active cursor center,
+        // angled inward toward the exact click/tap point so targeting is crystal clear.
         const sw = g.sweep
         if (g.tool > 0.02 || sw) {
           ctx.save()
           const a = sw ? 1 : g.tool
           ctx.globalAlpha = a
           const touch = g.ptr.touch
-          const cx = light.x + (touch ? 58 : 36)
-          const cy = light.y + (touch ? -30 : 44)
+          const tx = sw ? light.x : g.ptr.x
+          const ty = sw ? light.y : g.ptr.y + (touch ? -54 : 0)
           const candleSprite = imgs['tool:candle' as keyof typeof imgs]
           const featherSprite = imgs['tool:feather' as keyof typeof imgs]
-          drawCandle(ctx, cx, cy, time, candleSprite)
+
+          // Candle on the left-lower side, angled gently inward toward (tx, ty)
+          const candleX = tx - 52
+          const candleY = ty + 54
+          drawCandle(ctx, candleX, candleY, time, candleSprite, 0.22)
+
           if (sw) {
             const spot = g.deal[sw.spot]
             const e = easeOutCubic(sw.t)
@@ -898,7 +908,30 @@ export default function PesachGame() {
               featherSprite,
             )
           } else {
-            drawFeather(ctx, cx + 38, cy + 6, 0.22 + Math.sin(time * 1.6) * 0.04, featherSprite)
+            // Feather mirrored on the right-lower side so its natural curve leans inward toward (tx, ty)
+            drawFeather(
+              ctx,
+              tx + 54,
+              ty + 54,
+              0.08 + Math.sin(time * 1.6) * 0.035,
+              featherSprite,
+              true,
+            )
+
+            // Crisp warm glowing center indicator right between the angled candle & feather
+            const pulse = 0.85 + 0.15 * Math.sin(time * 5.2)
+            ctx.save()
+            ctx.translate(tx, ty)
+            ctx.strokeStyle = `rgba(255, 240, 180, ${(0.92 * pulse).toFixed(3)})`
+            ctx.lineWidth = 2.4
+            ctx.beginPath()
+            ctx.arc(0, 0, 10, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.fillStyle = '#fff9de'
+            ctx.beginPath()
+            ctx.arc(0, 0, 3.4, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.restore()
           }
           ctx.restore()
         }
@@ -1005,7 +1038,7 @@ export default function PesachGame() {
         role="img"
         aria-label="Find the chametz"
         className="absolute inset-0 h-full w-full"
-        style={{ touchAction: 'none', cursor: isWon ? 'default' : 'none' }}
+        style={{ touchAction: 'none', cursor: isWon ? 'default' : 'pointer' }}
       />
       <GameHud
         tone={isWon ? 'light' : 'dark'}

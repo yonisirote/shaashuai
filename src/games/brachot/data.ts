@@ -117,42 +117,60 @@ export const BRACHOT_BG_SRC: string = brachotBgUrl
 export const BRACHOT_PLATE_SRC: string = plateUrl
 
 export const BRACHOT_FOODS: readonly BrachotFood[] = [
-  // Hamotzi (breads)
+  // Hamotzi (breads — 6)
   { id: 'challah', bracha: 'hamotzi', label: 'Challah', src: pesachFood('challah'), onPlate: true, scale: 1.06 },
   { id: 'bread', bracha: 'hamotzi', label: 'Bread', src: pesachFood('bread'), onPlate: true, scale: 1.02 },
   { id: 'pita', bracha: 'hamotzi', label: 'Pita', src: pesachFood('pita'), onPlate: true, scale: 0.98 },
   { id: 'bagel', bracha: 'hamotzi', label: 'Bagel', src: pesachFood('bagel'), onPlate: true, scale: 0.96 },
+  { id: 'baguette', bracha: 'hamotzi', label: 'Baguette', src: brachotFood('baguette'), onPlate: true, scale: 1.04 },
+  { id: 'roll', bracha: 'hamotzi', label: 'Dinner roll', src: brachotFood('roll'), onPlate: true, scale: 0.96 },
 
-  // Mezonot (grain pastries & snacks)
+  // Mezonot (grain pastries & snacks — 8)
   { id: 'cake', bracha: 'mezonot', label: 'Cake', src: pesachFood('cake'), onPlate: true, scale: 1.0 },
   { id: 'cookie', bracha: 'mezonot', label: 'Cookie', src: pesachFood('cookie'), onPlate: true, scale: 0.92 },
   { id: 'pretzel', bracha: 'mezonot', label: 'Pretzel', src: pesachFood('pretzel'), onPlate: true, scale: 0.98 },
   { id: 'cracker', bracha: 'mezonot', label: 'Cracker', src: pesachFood('cracker'), onPlate: true, scale: 0.94 },
   { id: 'donut', bracha: 'mezonot', label: 'Donut', src: pesachFood('donut'), onPlate: true, scale: 0.96 },
+  { id: 'pasta', bracha: 'mezonot', label: 'Pasta', src: brachotFood('pasta'), onPlate: false, scale: 1.04 },
+  { id: 'cupcake', bracha: 'mezonot', label: 'Cupcake', src: brachotFood('cupcake'), onPlate: true, scale: 0.98 },
+  { id: 'cinnamonroll', bracha: 'mezonot', label: 'Cinnamon roll', src: brachotFood('cinnamonroll'), onPlate: true, scale: 0.96 },
 
-  // Hagafen (wine & grape juice)
+  // Hagafen (wine & grape juice — 4)
   { id: 'kiddush', bracha: 'hagafen', label: 'Kiddush cup', src: kiddushUrl, onPlate: false, scale: 1.04 },
   { id: 'grapejuice', bracha: 'hagafen', label: 'Grape juice', src: brachotFood('grapejuice'), onPlate: false, scale: 1.02 },
   { id: 'wine', bracha: 'hagafen', label: 'Grape juice bottle and goblet', src: brachotFood('wine'), onPlate: false, scale: 1.08 },
+  { id: 'carafe', bracha: 'hagafen', label: 'Grape juice pitcher and cup', src: brachotFood('carafe'), onPlate: false, scale: 1.06 },
 
-  // Ha'etz (tree fruits — note: banana is Ha'adama!)
+  // Ha'etz (tree fruits — 8; note: banana & strawberry are Ha'adama!)
   { id: 'apple', bracha: 'haetz', label: 'Apple', src: pesachFood('apple'), onPlate: true, scale: 0.94 },
   { id: 'orange', bracha: 'haetz', label: 'Orange', src: pesachFood('orange'), onPlate: true, scale: 0.94 },
   { id: 'grapes', bracha: 'haetz', label: 'Grapes', src: pesachFood('grapes'), onPlate: true, scale: 1.0 },
   { id: 'pear', bracha: 'haetz', label: 'Pear', src: brachotFood('pear'), onPlate: true, scale: 0.96 },
+  { id: 'peach', bracha: 'haetz', label: 'Peach', src: brachotFood('peach'), onPlate: true, scale: 0.94 },
+  { id: 'cherries', bracha: 'haetz', label: 'Cherries', src: brachotFood('cherries'), onPlate: true, scale: 0.98 },
+  { id: 'pomegranate', bracha: 'haetz', label: 'Pomegranate', src: brachotFood('pomegranate'), onPlate: true, scale: 0.96 },
+  { id: 'plum', bracha: 'haetz', label: 'Plum', src: brachotFood('plum'), onPlate: true, scale: 0.94 },
 
-  // Ha'adama (vegetables & ground produce)
+  // Ha'adama (vegetables & ground produce — 9)
   { id: 'carrot', bracha: 'haadama', label: 'Carrot', src: pesachFood('carrot'), onPlate: true, scale: 1.02 },
   { id: 'cucumber', bracha: 'haadama', label: 'Cucumber', src: pesachFood('cucumber'), onPlate: true, scale: 1.02 },
   { id: 'potato', bracha: 'haadama', label: 'Potato', src: pesachFood('potato'), onPlate: true, scale: 0.96 },
   { id: 'banana', bracha: 'haadama', label: 'Banana', src: pesachFood('banana'), onPlate: true, scale: 1.02 },
   { id: 'watermelon', bracha: 'haadama', label: 'Watermelon', src: brachotFood('watermelon'), onPlate: true, scale: 1.02 },
+  { id: 'tomato', bracha: 'haadama', label: 'Tomato', src: brachotFood('tomato'), onPlate: true, scale: 0.94 },
+  { id: 'strawberry', bracha: 'haadama', label: 'Strawberry', src: brachotFood('strawberry'), onPlate: true, scale: 0.94 },
+  { id: 'corn', bracha: 'haadama', label: 'Corn on the cob', src: brachotFood('corn'), onPlate: true, scale: 1.02 },
+  { id: 'broccoli', bracha: 'haadama', label: 'Broccoli', src: brachotFood('broccoli'), onPlate: true, scale: 0.98 },
 
-  // Shehakol (water, dairy, eggs, chocolate)
+  // Shehakol (water, dairy, eggs, sweets, meat — 8)
   { id: 'water', bracha: 'shehakol', label: 'Glass of water', src: brachotFood('water'), onPlate: false, scale: 1.02 },
   { id: 'cheese', bracha: 'shehakol', label: 'Cheese', src: pesachFood('cheese'), onPlate: true, scale: 0.96 },
   { id: 'egg', bracha: 'shehakol', label: 'Egg', src: pesachFood('egg'), onPlate: true, scale: 0.88 },
   { id: 'chocolate', bracha: 'shehakol', label: 'Chocolate bar', src: brachotFood('chocolate'), onPlate: true, scale: 0.98 },
+  { id: 'milk', bracha: 'shehakol', label: 'Glass of milk', src: brachotFood('milk'), onPlate: false, scale: 1.02 },
+  { id: 'icecream', bracha: 'shehakol', label: 'Bowl of ice cream', src: brachotFood('icecream'), onPlate: false, scale: 1.02 },
+  { id: 'lollipop', bracha: 'shehakol', label: 'Lollipop', src: brachotFood('lollipop'), onPlate: true, scale: 0.98 },
+  { id: 'chicken', bracha: 'shehakol', label: 'Chicken drumstick', src: brachotFood('chicken'), onPlate: true, scale: 1.0 },
 ] as const
 
 export const BATCH_SIZE = 12
