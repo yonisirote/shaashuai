@@ -14,6 +14,43 @@ import {
 } from '../engine'
 import hubBgUrl from '../assets/art/hub-bg.webp'
 
+const HUB_BG_LQIP_URL =
+  'data:image/webp;base64,UklGRmIBAABXRUJQVlA4IFYBAABQCgCdASpAACQAPq1GnEmmI6KhMBqtUMAViUAVJQLgWIYR/Pmap+MFxHOBovz7nu0U83jui/BbDZnMIYpnDMUVqzDYes5Hyf9OlR9TMpJJDC51Nt9V8kozKRGAAP7tQLp0nXk4Ki6NfLgnT7HLnn4AFrVsCt1arNo9RKtIUUVWX1IArfvOjbRakUAqo0ySJjHYzYaCZAzeP4DlkbynUDgctR7vUeYehQD65SwXADy/B2InlxfFeM6buB8lwUo7UxedQmvQfpfaynof+Y0K7KDNZTTT3e3IIPYTXSm2shpRsc2F50QPckOkZdUoCQk/wAJAsyL1r/AQtSK/ybvUKPNkKqiiGPHiWjGFISUeHRq3BQsVSjTL4tBPSezZUmiMmUw0C+u2Vofd/gKQJqE7rFjdEmV4PlZ6p24oxB0FeYYEfrDbxBMjXN5R93W/rHdDWU5bACgAAAA='
+
+let cachedHubBg: HTMLImageElement | null = null
+let cachedHubLqip: HTMLImageElement | null = null
+let hubBgPromise: Promise<HTMLImageElement> | null = null
+
+function warmHubBackdrop(): Promise<HTMLImageElement> {
+  if (typeof window !== 'undefined' && typeof document !== 'undefined' && !cachedHubLqip) {
+    const lqipImg = new Image()
+    lqipImg.src = HUB_BG_LQIP_URL
+    cachedHubLqip = lqipImg
+
+    if (!document.head.querySelector(`link[data-hub-bg-preload]`)) {
+      const link = document.createElement('link')
+      link.rel = 'preload'
+      link.as = 'image'
+      link.href = hubBgUrl
+      link.setAttribute('fetchpriority', 'high')
+      link.setAttribute('data-hub-bg-preload', '1')
+      document.head.appendChild(link)
+    }
+  }
+  if (!hubBgPromise) {
+    hubBgPromise = loadImage(hubBgUrl).then((img) => {
+      cachedHubBg = img
+      return img
+    })
+  }
+  return hubBgPromise
+}
+
+// Kick off preload at module-evaluation time so hub-bg.webp fetches immediately.
+if (typeof window !== 'undefined') {
+  void warmHubBackdrop().catch(() => {})
+}
+
 const LETTERS = 'אבגדהוזחטיכלמנסעפצקרשת'.split('')
 
 interface FloatingLetter {
@@ -244,7 +281,8 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
   const pollen = new ParticlePool(140)
   const rnd = mulberry32(909)
 
-  let bg: HTMLImageElement | null = null
+  let bg: HTMLImageElement | null = cachedHubBg
+  let bgAlpha = bg ? 1 : 0
   let vp: ViewportState = computeViewport(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight)
   let raf = 0
   let disposed = false
@@ -274,20 +312,43 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
     for (let i = 0; i < 80; i++) pollen.update(0.05)
   }
 
+  const drawCoverImage = (img: HTMLImageElement, b: WorldBounds): void => {
+    const iw = img.naturalWidth || img.width || WORLD_W
+    const ih = img.naturalHeight || img.height || WORLD_H
+    const s = Math.max(b.width / iw, b.height / ih)
+    const dw = iw * s
+    const dh = ih * s
+    const dx = b.minX + (b.width - dw) * 0.5
+    const dy = b.minY + (b.height - dh) * 0.5
+    ctx.drawImage(img, dx, dy, dw, dh)
+  }
+
   const render = (dt: number): void => {
     const b = vp.worldBounds
     setupCanvas(canvas, ctx, vp)
-    ctx.fillStyle = '#d9e6c2'
-    ctx.fillRect(b.minX - 2, b.minY - 2, b.width + 4, b.height + 4)
+
+    if (!bg || bgAlpha < 1) {
+      const sky = ctx.createLinearGradient(0, b.minY, 0, b.maxY)
+      sky.addColorStop(0, '#b6dce8')
+      sky.addColorStop(0.45, '#f5ebd1')
+      sky.addColorStop(0.75, '#d6deaa')
+      sky.addColorStop(1, '#9ab772')
+      ctx.fillStyle = sky
+      ctx.fillRect(b.minX - 2, b.minY - 2, b.width + 4, b.height + 4)
+
+      if (cachedHubLqip && cachedHubLqip.complete && cachedHubLqip.naturalWidth > 0) {
+        drawCoverImage(cachedHubLqip, b)
+      }
+    }
+
     if (bg) {
-      const iw = bg.naturalWidth || bg.width || WORLD_W
-      const ih = bg.naturalHeight || bg.height || WORLD_H
-      const s = Math.max(b.width / iw, b.height / ih)
-      const dw = iw * s
-      const dh = ih * s
-      const dx = b.minX + (b.width - dw) * 0.5
-      const dy = b.minY + (b.height - dh) * 0.5
-      ctx.drawImage(bg, dx, dy, dw, dh)
+      if (bgAlpha < 1) {
+        bgAlpha = vp.reducedMotion ? 1 : Math.min(1, bgAlpha + dt / 0.24)
+      }
+      ctx.save()
+      ctx.globalAlpha = bgAlpha
+      drawCoverImage(bg, b)
+      ctx.restore()
     }
 
     drawSunbeams(ctx, 1100, -90, time, 0.075)
@@ -338,12 +399,15 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
   }
 
   warmPollen()
-  loadImage(hubBgUrl)
-    .then((img) => {
-      bg = img
-      kick()
-    })
-    .catch(() => kick())
+  if (!bg) {
+    warmHubBackdrop()
+      .then((img) => {
+        if (disposed) return
+        bg = img
+        kick()
+      })
+      .catch(() => kick())
+  }
 
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null
   ro?.observe(canvas)

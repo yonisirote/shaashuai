@@ -8,9 +8,9 @@ import {
   warmAudio,
 } from './engine'
 import { stopBrachotAudio } from './games/brachot/audio'
+import Home from './hub/Home'
 import './styles.css'
 
-const Home = lazy(() => import('./hub/Home'))
 const SukkahGame = lazy(() => import('./games/sukkah/SukkahGame'))
 const HanukkahGame = lazy(() => import('./games/hanukkah/HanukkahGame'))
 const PesachGame = lazy(() => import('./games/pesach/PesachGame'))
