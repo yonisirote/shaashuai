@@ -11,7 +11,7 @@ import {
   unlockAudio,
   useViewport,
 } from '../../engine'
-import { playBrachaName, stopBrachotAudio } from './audio'
+import { playBrachaName, preloadBrachotAudio, stopBrachotAudio } from './audio'
 import {
   BRACHOT,
   BRACHOT_BG_SRC,
@@ -116,6 +116,7 @@ export default function BrachotGame() {
     if (!ctx) return
 
     stopAmbience()
+    preloadBrachotAudio()
 
     let raf = 0
     let last = performance.now()

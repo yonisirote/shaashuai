@@ -108,6 +108,90 @@ export function unlockAudio(): void {
   }
 }
 
+const rawAudioCache = new Map<string, Promise<ArrayBuffer | null>>()
+const decodedAudioCache = new Map<string, AudioBuffer>()
+
+function fetchAudioBytes(url: string): Promise<ArrayBuffer | null> {
+  const existing = rawAudioCache.get(url)
+  if (existing) return existing
+  const promise = fetch(url)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .catch(() => {
+      rawAudioCache.delete(url)
+      return null
+    })
+  rawAudioCache.set(url, promise)
+  return promise
+}
+
+export async function loadAudioBuffer(url: string): Promise<AudioBuffer | null> {
+  const cached = decodedAudioCache.get(url)
+  if (cached) return cached
+  const bytes = await fetchAudioBytes(url)
+  if (!bytes) return null
+  if (!ctx) ctx = makeContext()
+  if (!ctx) return null
+  try {
+    const buffer = await ctx.decodeAudioData(bytes.slice(0))
+    decodedAudioCache.set(url, buffer)
+    return buffer
+  } catch {
+    return null
+  }
+}
+
+export function getCachedAudioBuffer(url: string): AudioBuffer | null {
+  return decodedAudioCache.get(url) ?? null
+}
+
+/**
+ * Play a decoded AudioBuffer through the shared unlocked AudioContext and masterBus.
+ * Returns a stop function, or null if Web Audio is unavailable / muted.
+ */
+export function playAudioBuffer(
+  buffer: AudioBuffer,
+  opts?: { volume?: number; onEnd?: () => void },
+): (() => void) | null {
+  const env = ensureMaster()
+  if (!env) return null
+  try {
+    const source = env.c.createBufferSource()
+    source.buffer = buffer
+    const gain = env.c.createGain()
+    gain.gain.value = opts?.volume ?? 1
+    source.connect(gain).connect(env.bus)
+
+    let stopped = false
+    const finish = () => {
+      if (stopped) return
+      stopped = true
+      source.onended = null
+      try {
+        source.disconnect()
+        gain.disconnect()
+      } catch {
+        // Ignore disconnect errors.
+      }
+      opts?.onEnd?.()
+    }
+
+    source.onended = finish
+    source.start()
+
+    return () => {
+      if (stopped) return
+      try {
+        source.stop()
+      } catch {
+        // Ignore already stopped.
+      }
+      finish()
+    }
+  } catch {
+    return null
+  }
+}
+
 function trackSource(
   source: AudioScheduledSourceNode,
   channel?: 'shabbat' | 'hanukkah' | 'ambience',

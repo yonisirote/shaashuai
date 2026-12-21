@@ -1,4 +1,11 @@
-import { isSoundMuted, sfx, unlockAudio } from '../../engine/audio'
+import {
+  getCachedAudioBuffer,
+  isSoundMuted,
+  loadAudioBuffer,
+  playAudioBuffer,
+  sfx,
+  unlockAudio,
+} from '../../engine/audio'
 import { BRACHA_BY_ID, type BrachaId } from './data'
 
 /**
@@ -43,6 +50,7 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
 }
 
 const audioCache = new Map<BrachaId, HTMLAudioElement>()
+let activeBufferStop: (() => void) | null = null
 let activeElement: HTMLAudioElement | null = null
 let activeCleanup: (() => void) | null = null
 let activeTimer: number | null = null
@@ -52,16 +60,31 @@ export function hasRecordedBracha(id: BrachaId): boolean {
   return Boolean(RECORDING_BY_ID[id])
 }
 
+/**
+ * Eagerly fetch and decode all bundled blessing clips into Web Audio buffers
+ * so the first tap on any speaker icon plays immediately.
+ */
+export function preloadBrachotAudio(): void {
+  for (const url of Object.values(RECORDING_BY_ID)) {
+    if (url) void loadAudioBuffer(url)
+  }
+}
+
 export function stopBrachotAudio(): void {
   playToken++
   if (activeTimer !== null) {
     window.clearTimeout(activeTimer)
     activeTimer = null
   }
+  if (activeBufferStop) {
+    const stop = activeBufferStop
+    activeBufferStop = null
+    stop()
+  }
   if (activeElement) {
     try {
       activeElement.pause()
-      activeElement.currentTime = 0
+      if (activeElement.readyState >= 1) activeElement.currentTime = 0
     } catch {
       // Ignore media interruption errors.
     }
@@ -101,65 +124,7 @@ function pickHebrewMaleVoice(): { voice: SpeechSynthesisVoice | null; isMale: bo
   return { voice: hebrew[0], isMale: false }
 }
 
-/**
- * Play the spoken ending of a blessing out loud (e.g. "בורא פרי האדמה", "שהכל נהיה בדברו").
- * Prefers bundled user recordings in `src/assets/brachot/<id>.*`, falling back to
- * a male Hebrew SpeechSynthesis voice (`he-IL`).
- */
-export function playBrachaName(id: BrachaId, onEnd?: () => void): void {
-  stopBrachotAudio()
-  if (isSoundMuted()) {
-    onEnd?.()
-    return
-  }
-
-  unlockAudio()
-  const token = ++playToken
-  let finished = false
-  const settle = () => {
-    if (finished) return
-    finished = true
-    if (activeTimer !== null) {
-      window.clearTimeout(activeTimer)
-      activeTimer = null
-    }
-    if (activeCleanup === settle) activeCleanup = null
-    onEnd?.()
-  }
-  activeCleanup = settle
-
-  const recordedUrl = RECORDING_BY_ID[id]
-  if (recordedUrl) {
-    try {
-      let el = audioCache.get(id)
-      if (!el) {
-        el = new Audio(recordedUrl)
-        el.preload = 'auto'
-        audioCache.set(id, el)
-      }
-      el.onended = () => {
-        if (token === playToken) {
-          activeElement = null
-          settle()
-        }
-      }
-      el.onerror = () => {
-        if (token === playToken) {
-          activeElement = null
-          settle()
-        }
-      }
-      el.currentTime = 0
-      activeElement = el
-      activeTimer = window.setTimeout(settle, 8000)
-      const p = el.play()
-      if (p) p.catch(() => settle())
-      return
-    } catch {
-      // Fall through to speech synthesis if Audio playback fails.
-    }
-  }
-
+function playFallbackSpeechOrChime(id: BrachaId, token: number, settle: () => void): void {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       const def = BRACHA_BY_ID[id]
@@ -186,4 +151,109 @@ export function playBrachaName(id: BrachaId, onEnd?: () => void): void {
 
   sfx.uiTap()
   activeTimer = window.setTimeout(settle, 420)
+}
+
+function playHtmlAudioFallback(
+  id: BrachaId,
+  recordedUrl: string,
+  token: number,
+  settle: () => void,
+): void {
+  try {
+    let el = audioCache.get(id)
+    if (!el) {
+      el = new Audio(recordedUrl)
+      el.preload = 'auto'
+      audioCache.set(id, el)
+    }
+    const onFail = () => {
+      if (token !== playToken) return
+      activeElement = null
+      playFallbackSpeechOrChime(id, token, settle)
+    }
+    el.onended = () => {
+      if (token === playToken) {
+        activeElement = null
+        settle()
+      }
+    }
+    el.onerror = onFail
+    if (el.readyState >= 1) el.currentTime = 0
+    activeElement = el
+    activeTimer = window.setTimeout(settle, 8000)
+    const p = el.play()
+    if (p) p.catch(onFail)
+    return
+  } catch {
+    playFallbackSpeechOrChime(id, token, settle)
+  }
+}
+
+/**
+ * Play the spoken ending of a blessing out loud (e.g. "בורא פרי האדמה", "שהכל נהיה בדברו").
+ * Decodes and plays bundled recordings through the shared Web Audio AudioContext first
+ * (for reliable mobile/WebView playback and instant replay), falling back to HTMLAudioElement
+ * and then SpeechSynthesis if needed.
+ */
+export function playBrachaName(id: BrachaId, onEnd?: () => void): void {
+  stopBrachotAudio()
+  if (isSoundMuted()) {
+    onEnd?.()
+    return
+  }
+
+  unlockAudio()
+  const token = ++playToken
+  let finished = false
+  const settle = () => {
+    if (finished) return
+    finished = true
+    if (activeTimer !== null) {
+      window.clearTimeout(activeTimer)
+      activeTimer = null
+    }
+    if (activeCleanup === settle) activeCleanup = null
+    onEnd?.()
+  }
+  activeCleanup = settle
+
+  const recordedUrl = RECORDING_BY_ID[id]
+  if (recordedUrl) {
+    const startBuffer = (buffer: AudioBuffer): boolean => {
+      const stop = playAudioBuffer(buffer, {
+        volume: 1.0,
+        onEnd: () => {
+          if (token === playToken) {
+            activeBufferStop = null
+            settle()
+          }
+        },
+      })
+      if (!stop) return false
+      activeBufferStop = stop
+      activeTimer = window.setTimeout(settle, Math.max(4000, buffer.duration * 1000 + 1500))
+      return true
+    }
+
+    const cached = getCachedAudioBuffer(recordedUrl)
+    if (cached) {
+      if (startBuffer(cached)) return
+      playHtmlAudioFallback(id, recordedUrl, token, settle)
+      return
+    }
+
+    activeTimer = window.setTimeout(settle, 8000)
+    void loadAudioBuffer(recordedUrl).then((buffer) => {
+      if (token !== playToken || finished) return
+      if (activeTimer !== null) {
+        window.clearTimeout(activeTimer)
+        activeTimer = null
+      }
+      if (buffer && startBuffer(buffer)) return
+      playHtmlAudioFallback(id, recordedUrl, token, settle)
+    })
+    return
+  }
+
+  playFallbackSpeechOrChime(id, token, settle)
 }

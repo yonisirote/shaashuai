@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   stopAmbience,
@@ -8,14 +8,14 @@ import {
   warmAudio,
 } from './engine'
 import { stopBrachotAudio } from './games/brachot/audio'
+import BrachotGame from './games/brachot/BrachotGame'
+import HanukkahGame from './games/hanukkah/HanukkahGame'
+import PesachGame from './games/pesach/PesachGame'
+import ShabbatGame from './games/shabbat/ShabbatGame'
+import SukkahGame from './games/sukkah/SukkahGame'
 import Home from './hub/Home'
+import { getInitialRoute, subscribeNavigation, type Route } from './navigation'
 import './styles.css'
-
-const SukkahGame = lazy(() => import('./games/sukkah/SukkahGame'))
-const HanukkahGame = lazy(() => import('./games/hanukkah/HanukkahGame'))
-const PesachGame = lazy(() => import('./games/pesach/PesachGame'))
-const ShabbatGame = lazy(() => import('./games/shabbat/ShabbatGame'))
-const BrachotGame = lazy(() => import('./games/brachot/BrachotGame'))
 
 warmAudio()
 
@@ -28,25 +28,23 @@ function stopAllGameAudio() {
 }
 
 function Root() {
-  const [hash, setHash] = useState(() => window.location.hash)
+  const [route, setRoute] = useState<Route>(() => getInitialRoute())
 
   useEffect(() => {
-    const onHash = () => {
+    return subscribeNavigation((next) => {
       stopAllGameAudio()
-      setHash(window.location.hash)
-    }
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+      setRoute(next)
+    })
   }, [])
 
   let page = <Home />
-  if (hash === '#/sukkah') page = <SukkahGame />
-  else if (hash === '#/hanukkah') page = <HanukkahGame />
-  else if (hash === '#/pesach') page = <PesachGame />
-  else if (hash === '#/shabbat') page = <ShabbatGame />
-  else if (hash === '#/brachot') page = <BrachotGame />
+  if (route === '/sukkah') page = <SukkahGame />
+  else if (route === '/hanukkah') page = <HanukkahGame />
+  else if (route === '/pesach') page = <PesachGame />
+  else if (route === '/shabbat') page = <ShabbatGame />
+  else if (route === '/brachot') page = <BrachotGame />
 
-  return <Suspense fallback={<div className="min-h-screen bg-[#181412]" />}>{page}</Suspense>
+  return page
 }
 
 createRoot(document.getElementById('root')!).render(

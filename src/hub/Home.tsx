@@ -9,22 +9,23 @@ import {
   useViewport,
 } from '../engine'
 import { stopBrachotAudio } from '../games/brachot/audio'
+import { navigate, type Route } from '../navigation'
 import { startHubCanvas } from './hubCanvas'
 import { PREVIEW_H, PREVIEW_W, startPreview, type PreviewKind } from './previews'
 
 interface GameCardSpec {
-  href: string
+  route: Route
   kind: PreviewKind
   title: string
   accent: string
 }
 
 const GAME_CARDS: readonly GameCardSpec[] = [
-  { href: '#/sukkah', kind: 'sukkah', title: 'Build a Sukkah', accent: 'bg-emerald-500' },
-  { href: '#/hanukkah', kind: 'hanukkah', title: 'Light the Menorah', accent: 'bg-amber-500' },
-  { href: '#/pesach', kind: 'pesach', title: 'Find the Chametz', accent: 'bg-teal-600' },
-  { href: '#/shabbat', kind: 'shabbat', title: 'Run to Shul', accent: 'bg-orange-500' },
-  { href: '#/brachot', kind: 'brachot', title: 'Match the Blessing', accent: 'bg-violet-500' },
+  { route: '/sukkah', kind: 'sukkah', title: 'Build a Sukkah', accent: 'bg-emerald-500' },
+  { route: '/hanukkah', kind: 'hanukkah', title: 'Light the Menorah', accent: 'bg-amber-500' },
+  { route: '/pesach', kind: 'pesach', title: 'Find the Chametz', accent: 'bg-teal-600' },
+  { route: '/shabbat', kind: 'shabbat', title: 'Run to Shul', accent: 'bg-orange-500' },
+  { route: '/brachot', kind: 'brachot', title: 'Match the Bracha', accent: 'bg-violet-500' },
 ]
 
 function SunCrest({ reducedMotion }: { reducedMotion: boolean }) {
@@ -120,17 +121,18 @@ function GameCard({ card }: { card: GameCardSpec }) {
     unlockAudio()
     if (tappedRef.current) {
       tappedRef.current = false
-      return
+    } else {
+      sfx.uiTap()
     }
-    sfx.uiTap()
+    navigate(card.route)
   }
 
   return (
-    <a
-      href={card.href}
+    <button
+      type="button"
       onPointerDown={handlePointerDown}
       onClick={handleClick}
-      className="group relative flex w-full flex-col overflow-hidden rounded-[26px] border-[2.5px] border-[#fff9ec]/95 bg-[#24160d] shadow-[0_14px_32px_rgba(40,24,10,0.24),0_4px_10px_rgba(40,24,10,0.14)] ring-1 ring-amber-950/10 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.02] hover:border-white hover:shadow-[0_22px_44px_rgba(40,24,10,0.32)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff6dc] sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
+      className="group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-[26px] border-[2.5px] border-[#fff9ec]/95 bg-[#24160d] text-left shadow-[0_14px_32px_rgba(40,24,10,0.24),0_4px_10px_rgba(40,24,10,0.14)] ring-1 ring-amber-950/10 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.02] hover:border-white hover:shadow-[0_22px_44px_rgba(40,24,10,0.32)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff6dc] sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
     >
       <div className="relative w-full overflow-hidden bg-[#2b1d12]">
         <canvas
@@ -146,7 +148,7 @@ function GameCard({ card }: { card: GameCardSpec }) {
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2.5 bg-gradient-to-b from-[#332013] via-[#27180e] to-[#1e120a] px-4 py-3">
+      <div className="flex w-full items-center justify-between gap-2.5 bg-gradient-to-b from-[#332013] via-[#27180e] to-[#1e120a] px-4 py-3">
         <span className="truncate text-[17px] font-extrabold tracking-tight text-[#fffaf0] drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
           {card.title}
         </span>
@@ -159,7 +161,7 @@ function GameCard({ card }: { card: GameCardSpec }) {
           <PlayIcon />
         </span>
       </div>
-    </a>
+    </button>
   )
 }
 
@@ -218,7 +220,7 @@ export function Home() {
           <nav aria-label="Games" className="w-full">
             <div className="flex flex-wrap justify-center gap-4 sm:gap-5">
               {GAME_CARDS.map((card) => (
-                <GameCard key={card.href} card={card} />
+                <GameCard key={card.route} card={card} />
               ))}
             </div>
           </nav>
