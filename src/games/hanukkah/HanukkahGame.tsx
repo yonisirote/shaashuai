@@ -26,6 +26,7 @@ import {
   setupCanvas,
   sfx,
   startAmbience,
+  startHanukkahBgm,
   stopAmbience,
   stopHanukkahMusic,
   useImageMap,
@@ -315,10 +316,12 @@ export default function HanukkahGame() {
     setWon(false)
     setStatus('Place the Hanukkiah by a window or doorway.')
     startAmbience('hanukkah')
+    startHanukkahBgm()
   }, [viewportRef])
 
   useEffect(() => {
     startAmbience('hanukkah')
+    startHanukkahBgm()
     return () => {
       stopHanukkahMusic()
       stopAmbience()
@@ -366,7 +369,10 @@ export default function HanukkahGame() {
       onDown: (pt) => {
         const g = stateRef.current
         if (!g) return
-        startAmbience('hanukkah')
+        if (g.phase !== 'finale') {
+          startAmbience('hanukkah')
+          startHanukkahBgm()
+        }
 
         if (g.scene === 'room') {
           if (g.zooming || g.placedSpot !== null) return

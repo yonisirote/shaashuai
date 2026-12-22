@@ -1,4 +1,5 @@
 import chametzRecordingUrl from '../assets/chametz.m4a'
+import hanukkahBgmUrl from '../assets/hanukkah-bgm.mp3'
 
 export type AmbienceKind =
   | 'sukkah-day'
@@ -19,6 +20,16 @@ let chametzFallback: number | null = null
 
 const shabbatSources = new Set<AudioScheduledSourceNode>()
 const hanukkahSources = new Set<AudioScheduledSourceNode>()
+
+const HANUKKAH_BGM_VOLUME = 0.24
+const HANUKKAH_BGM_FADE_IN_S = 1.2
+const HANUKKAH_BGM_FADE_OUT_S = 0.85
+
+let hanukkahBgmWanted = false
+let hanukkahBgmToken = 0
+let hanukkahBgmSource: AudioBufferSourceNode | null = null
+let hanukkahBgmGain: GainNode | null = null
+const fadingHanukkahBgm = new Set<{ source: AudioBufferSourceNode; gain: GainNode }>()
 
 let activeAmbience: AmbienceKind | null = null
 let ambienceBus: GainNode | null = null
@@ -224,7 +235,143 @@ export function stopShabbatSounds(): void {
   stopChannel(shabbatSources)
 }
 
+function stopFadingHanukkahBgm(): void {
+  for (const entry of fadingHanukkahBgm) {
+    try {
+      entry.source.stop()
+    } catch {
+      // Ignore already ended.
+    }
+    try {
+      entry.source.disconnect()
+      entry.gain.disconnect()
+    } catch {
+      // Ignore disconnect errors.
+    }
+  }
+  fadingHanukkahBgm.clear()
+}
+
+function stopHanukkahBgmNode(immediate: boolean): void {
+  hanukkahBgmWanted = false
+  hanukkahBgmToken++
+
+  if (immediate) stopFadingHanukkahBgm()
+
+  const source = hanukkahBgmSource
+  const gain = hanukkahBgmGain
+  hanukkahBgmSource = null
+  hanukkahBgmGain = null
+
+  if (!source || !gain) return
+
+  if (immediate || !ctx || ctx.state !== 'running') {
+    try {
+      source.stop()
+    } catch {
+      // Ignore already ended.
+    }
+    try {
+      source.disconnect()
+      gain.disconnect()
+    } catch {
+      // Ignore disconnect errors.
+    }
+    return
+  }
+
+  const entry = { source, gain }
+  fadingHanukkahBgm.add(entry)
+  try {
+    const now = ctx.currentTime
+    const current = Math.max(0.0001, gain.gain.value)
+    gain.gain.cancelScheduledValues(now)
+    gain.gain.setValueAtTime(current, now)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + HANUKKAH_BGM_FADE_OUT_S)
+    source.addEventListener(
+      'ended',
+      () => {
+        fadingHanukkahBgm.delete(entry)
+        try {
+          source.disconnect()
+          gain.disconnect()
+        } catch {
+          // Ignore disconnect errors.
+        }
+      },
+      { once: true },
+    )
+    source.stop(now + HANUKKAH_BGM_FADE_OUT_S + 0.04)
+  } catch {
+    fadingHanukkahBgm.delete(entry)
+    try {
+      source.stop()
+    } catch {
+      // Ignore already ended.
+    }
+  }
+}
+
+export function startHanukkahBgm(): void {
+  hanukkahBgmWanted = true
+  if (muted) return
+  if (hanukkahBgmSource) return
+  const token = ++hanukkahBgmToken
+
+  const playIfReady = (buffer: AudioBuffer) => {
+    if (token !== hanukkahBgmToken || !hanukkahBgmWanted || muted) return
+    if (hanukkahBgmSource) return
+    const env = ensureMaster()
+    if (!env) return
+    try {
+      const source = env.c.createBufferSource()
+      source.buffer = buffer
+      source.loop = true
+
+      const gain = env.c.createGain()
+      const now = env.c.currentTime
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.linearRampToValueAtTime(HANUKKAH_BGM_VOLUME, now + HANUKKAH_BGM_FADE_IN_S)
+
+      source.connect(gain).connect(env.bus)
+      source.addEventListener(
+        'ended',
+        () => {
+          try {
+            source.disconnect()
+            gain.disconnect()
+          } catch {
+            // Ignore disconnect errors.
+          }
+          if (hanukkahBgmSource === source) {
+            hanukkahBgmSource = null
+            hanukkahBgmGain = null
+          }
+        },
+        { once: true },
+      )
+      hanukkahBgmSource = source
+      hanukkahBgmGain = gain
+      source.start(now)
+    } catch {
+      hanukkahBgmSource = null
+      hanukkahBgmGain = null
+    }
+  }
+
+  const cached = getCachedAudioBuffer(hanukkahBgmUrl)
+  if (cached) {
+    playIfReady(cached)
+    return
+  }
+
+  void loadAudioBuffer(hanukkahBgmUrl).then((buffer) => {
+    if (buffer) playIfReady(buffer)
+  })
+}
+
 export function stopHanukkahMusic(): void {
+  stopHanukkahBgmNode(true)
   stopChannel(hanukkahSources)
 }
 
@@ -327,15 +474,22 @@ export function setMuted(next: boolean): void {
   muted = next
   if (muted) {
     const savedAmbience = activeAmbience
+    const savedHanukkahBgm = hanukkahBgmWanted
     stopChametz()
     stopShabbatSounds()
     stopHanukkahMusic()
     stopAmbience()
     activeAmbience = savedAmbience
-  } else if (activeAmbience) {
-    const resumeKind = activeAmbience
-    activeAmbience = null
-    startAmbience(resumeKind)
+    hanukkahBgmWanted = savedHanukkahBgm
+  } else {
+    if (activeAmbience) {
+      const resumeKind = activeAmbience
+      activeAmbience = null
+      startAmbience(resumeKind)
+    }
+    if (hanukkahBgmWanted) {
+      startHanukkahBgm()
+    }
   }
 }
 
@@ -548,7 +702,8 @@ export const sfx = {
   },
 
   maozTzur() {
-    stopHanukkahMusic()
+    stopHanukkahBgmNode(false)
+    stopChannel(hanukkahSources)
     const D5 = 587.33
     const A4 = 440
     const G5 = 783.99
