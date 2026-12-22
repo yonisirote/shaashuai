@@ -1,5 +1,6 @@
 import {
   clamp,
+  createOffscreenCache,
   drawBackdrop,
   drawCandleFlame,
   drawSpriteGlow,
@@ -9,6 +10,7 @@ import {
   lerp,
   ParticlePool,
   roundRectPath,
+  type OffscreenCache,
   type WorldBounds,
 } from '../../engine'
 import {
@@ -68,13 +70,20 @@ function parseHex(hex: string): [number, number, number] {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
 }
 
+const shadeCache = new Map<string, string>()
+
 /** Mix a #rrggbb colour toward white (amt > 0) or black (amt < 0). */
 export function shade(hex: string, amt: number): string {
+  const key = `${hex}|${amt}`
+  const cached = shadeCache.get(key)
+  if (cached !== undefined) return cached
   const [r, g, b] = parseHex(hex)
   const target = amt >= 0 ? 255 : 0
   const k = Math.abs(clamp(amt, -1, 1))
   const m = (c: number) => Math.round(c + (target - c) * k)
-  return `rgb(${m(r)}, ${m(g)}, ${m(b)})`
+  const out = `rgb(${m(r)}, ${m(g)}, ${m(b)})`
+  shadeCache.set(key, out)
+  return out
 }
 
 function rand(a: number, b: number): number {
@@ -278,7 +287,7 @@ function drawPlinthStep(
 export interface StructureOpts {
   time: number
   /** Per slot (0..7 outer cups, 8 = shamash): warm flame reflection 0..1. */
-  warm: readonly number[]
+  warm: ArrayLike<number>
   /** Painted heirloom brass Hanukkiah sprite (when loaded). */
   sprite?: HTMLImageElement
   /** Called between the back and front of every cup so the candle sits inside. */
@@ -444,15 +453,19 @@ function drawCup(
 
 /* ----------------------------------------------------------------- candles */
 
-export function drawCandle(
+const CANDLE_SPRITE_W = 24
+const CANDLE_SPRITE_H = 108
+const CANDLE_SPRITE_LEFT = -12
+const CANDLE_SPRITE_TOP = -12
+const candleSpriteCache = new Map<string, OffscreenCache>()
+
+function paintCandle(
   ctx: CanvasRenderingContext2D,
   x: number,
-  rimY: number,
-  colorIdx: number,
+  top: number,
+  hex: string,
   wickLit: boolean,
 ): void {
-  const hex = CANDLE_COLORS[colorIdx % CANDLE_COLORS.length]
-  const top = rimY - CANDLE_H
   const halfW = 7.5
   const g = ctx.createLinearGradient(x - halfW, 0, x + halfW, 0)
   g.addColorStop(0, shade(hex, -0.32))
@@ -497,6 +510,42 @@ export function drawCandle(
     ctx.lineTo(x + 1.2, yy + 1.6)
   }
   ctx.stroke()
+}
+
+function getCandleSprite(hex: string, wickLit: boolean): OffscreenCache {
+  const key = `${hex}|${wickLit ? 1 : 0}`
+  const cached = candleSpriteCache.get(key)
+  if (cached) return cached
+  const sprite = createOffscreenCache(
+    CANDLE_SPRITE_W,
+    CANDLE_SPRITE_H,
+    (c) => {
+      c.translate(-CANDLE_SPRITE_LEFT, -CANDLE_SPRITE_TOP)
+      paintCandle(c, 0, 0, hex, wickLit)
+    },
+    2,
+  )
+  candleSpriteCache.set(key, sprite)
+  return sprite
+}
+
+export function drawCandle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  rimY: number,
+  colorIdx: number,
+  wickLit: boolean,
+): void {
+  const hex = CANDLE_COLORS[colorIdx % CANDLE_COLORS.length]
+  const top = rimY - CANDLE_H
+  const sprite = getCandleSprite(hex, wickLit)
+  ctx.drawImage(
+    sprite.canvas,
+    x + CANDLE_SPRITE_LEFT,
+    top + CANDLE_SPRITE_TOP,
+    CANDLE_SPRITE_W,
+    CANDLE_SPRITE_H,
+  )
 }
 
 function drawEmberRing(
@@ -545,6 +594,7 @@ export interface RoomRender {
 }
 
 const ZERO_WARM: readonly number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+const warmBuf = new Float32Array(9)
 
 export function drawMezuzah(
   ctx: CanvasRenderingContext2D,
@@ -809,12 +859,13 @@ export function drawCloseupScene(
   ctx.fill()
 
   // The Hanukkiah, with seated candles.
-  const warm = r.flame.map((f) => f * (0.6 + 0.4 * r.celebrate))
+  const warmK = 0.6 + 0.4 * r.celebrate
+  for (let i = 0; i < 9; i++) warmBuf[i] = r.flame[i] * warmK
   ctx.save()
   ctx.translate(bx, by)
   drawMenorahStructure(ctx, {
     time,
-    warm,
+    warm: warmBuf,
     sprite: images.menorah,
     candle: (slot, x, rimY) => {
       const color = r.slots[slot]

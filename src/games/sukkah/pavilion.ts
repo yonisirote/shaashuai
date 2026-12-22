@@ -166,23 +166,96 @@ function popScale(age: number): number {
   return 0.86 + 0.14 * easeOutBack(Math.max(0, age / 0.45))
 }
 
+const postGradients = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>()
+const beamGradients = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>()
+const eaveShadowGradients = new WeakMap<CanvasRenderingContext2D, CanvasGradient>()
+const groundContactGradients = new WeakMap<CanvasRenderingContext2D, CanvasGradient>()
+const schachShadowGradients = new WeakMap<CanvasRenderingContext2D, CanvasGradient>()
+
+function getPostGradient(ctx: CanvasRenderingContext2D, w: number): CanvasGradient {
+  let byWidth = postGradients.get(ctx)
+  if (!byWidth) {
+    byWidth = new Map()
+    postGradients.set(ctx, byWidth)
+  }
+  let g = byWidth.get(w)
+  if (!g) {
+    g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0)
+    g.addColorStop(0, '#9a6a3c')
+    g.addColorStop(0.45, '#c88f55')
+    g.addColorStop(1, '#7a4f2b')
+    byWidth.set(w, g)
+  }
+  return g
+}
+
+function getBeamGradient(ctx: CanvasRenderingContext2D, t: number): CanvasGradient {
+  let byThickness = beamGradients.get(ctx)
+  if (!byThickness) {
+    byThickness = new Map()
+    beamGradients.set(ctx, byThickness)
+  }
+  let g = byThickness.get(t)
+  if (!g) {
+    g = ctx.createLinearGradient(0, -t / 2, 0, t / 2)
+    g.addColorStop(0, '#d9a468')
+    g.addColorStop(0.5, '#b57b46')
+    g.addColorStop(1, '#7f5330')
+    byThickness.set(t, g)
+  }
+  return g
+}
+
+function getEaveShadowGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let g = eaveShadowGradients.get(ctx)
+  if (!g) {
+    g = ctx.createLinearGradient(0, 0, 0, 66)
+    g.addColorStop(0, 'rgba(24, 14, 8, 0.36)')
+    g.addColorStop(1, 'rgba(24, 14, 8, 0)')
+    eaveShadowGradients.set(ctx, g)
+  }
+  return g
+}
+
+function getGroundContactGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let g = groundContactGradients.get(ctx)
+  if (!g) {
+    g = ctx.createLinearGradient(0, 0, 0, 34)
+    g.addColorStop(0, 'rgba(24, 14, 8, 0)')
+    g.addColorStop(1, 'rgba(24, 14, 8, 0.3)')
+    groundContactGradients.set(ctx, g)
+  }
+  return g
+}
+
+function getSchachShadowGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let g = schachShadowGradients.get(ctx)
+  if (!g) {
+    g = ctx.createLinearGradient(0, 0, 0, 60)
+    g.addColorStop(0, 'rgba(18, 36, 18, 0.34)')
+    g.addColorStop(1, 'rgba(18, 36, 18, 0)')
+    schachShadowGradients.set(ctx, g)
+  }
+  return g
+}
+
 function drawPost(ctx: CanvasRenderingContext2D, x: number, top: number, bottom: number, w: number): void {
-  const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
-  g.addColorStop(0, '#9a6a3c')
-  g.addColorStop(0.45, '#c88f55')
-  g.addColorStop(1, '#7a4f2b')
-  ctx.fillStyle = g
-  roundRectPath(ctx, x - w / 2, top, w, bottom - top, 3)
+  ctx.save()
+  ctx.translate(x, 0)
+  ctx.fillStyle = getPostGradient(ctx, w)
+  roundRectPath(ctx, -w / 2, top, w, bottom - top, 3)
   ctx.fill()
   ctx.strokeStyle = 'rgba(60, 34, 16, 0.55)'
   ctx.lineWidth = 1.4
   ctx.stroke()
-  for (const py of [top + 14, bottom - 18]) {
+  for (let i = 0; i < 2; i++) {
+    const py = i === 0 ? top + 14 : bottom - 18
     ctx.fillStyle = '#e6bd62'
     ctx.beginPath()
-    ctx.arc(x, py, 3, 0, Math.PI * 2)
+    ctx.arc(0, py, 3, 0, Math.PI * 2)
     ctx.fill()
   }
+  ctx.restore()
 }
 
 function drawBeam(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, t: number): void {
@@ -191,11 +264,7 @@ function drawBeam(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: num
   ctx.save()
   ctx.translate(x1, y1)
   ctx.rotate(ang)
-  const g = ctx.createLinearGradient(0, -t / 2, 0, t / 2)
-  g.addColorStop(0, '#d9a468')
-  g.addColorStop(0.5, '#b57b46')
-  g.addColorStop(1, '#7f5330')
-  ctx.fillStyle = g
+  ctx.fillStyle = getBeamGradient(ctx, t)
   roundRectPath(ctx, 0, -t / 2, len, t, 3)
   ctx.fill()
   ctx.strokeStyle = 'rgba(60, 34, 16, 0.5)'
@@ -273,17 +342,17 @@ function drawWall(
   ctx.fillStyle = `rgba(30, 18, 10, ${WALL_SHADE[slot.id]})`
   ctx.fillRect(minX, minY, bw, bh)
   // top eave shadow
-  const eave = ctx.createLinearGradient(0, minY, 0, minY + 66)
-  eave.addColorStop(0, 'rgba(24, 14, 8, 0.36)')
-  eave.addColorStop(1, 'rgba(24, 14, 8, 0)')
-  ctx.fillStyle = eave
-  ctx.fillRect(minX, minY, bw, 66)
+  ctx.save()
+  ctx.translate(0, minY)
+  ctx.fillStyle = getEaveShadowGradient(ctx)
+  ctx.fillRect(minX, 0, bw, 66)
+  ctx.restore()
   // ground contact
-  const gr = ctx.createLinearGradient(0, maxY - 34, 0, maxY)
-  gr.addColorStop(0, 'rgba(24, 14, 8, 0)')
-  gr.addColorStop(1, 'rgba(24, 14, 8, 0.3)')
-  ctx.fillStyle = gr
-  ctx.fillRect(minX, maxY - 34, bw, 34)
+  ctx.save()
+  ctx.translate(0, maxY - 34)
+  ctx.fillStyle = getGroundContactGradient(ctx)
+  ctx.fillRect(minX, 0, bw, 34)
+  ctx.restore()
   if (night > 0) {
     ctx.fillStyle = `rgba(16, 20, 52, ${0.34 * night})`
     ctx.fillRect(minX, minY, bw, bh)
@@ -353,11 +422,11 @@ function drawSchachBay(
 function drawSchachShadow(ctx: CanvasRenderingContext2D, geo: PavilionGeometry, slot: SlotDef, time: number): void {
   const hw = geo.bayW * 0.5
   const top = geo.backTopY - 2
-  const g = ctx.createLinearGradient(0, top, 0, top + 60)
-  g.addColorStop(0, 'rgba(18, 36, 18, 0.34)')
-  g.addColorStop(1, 'rgba(18, 36, 18, 0)')
-  ctx.fillStyle = g
-  ctx.fillRect(slot.cx - hw, top, hw * 2, 60)
+  ctx.save()
+  ctx.translate(0, top)
+  ctx.fillStyle = getSchachShadowGradient(ctx)
+  ctx.fillRect(slot.cx - hw, 0, hw * 2, 60)
+  ctx.restore()
   ctx.fillStyle = 'rgba(255, 238, 170, 0.22)'
   const idx = Number(slot.id.split('-')[1])
   for (let i = 0; i < 4; i++) {
@@ -753,6 +822,12 @@ function drawInteriorFinale(
   ctx.restore()
 }
 
+const FINALE_SPANS: FestoonSpan[] = [
+  { x1: 0, y1: 0, x2: 0, y2: 0, sag: 0, bulbs: 7 },
+  { x1: 0, y1: 0, x2: 0, y2: 0, sag: 0, bulbs: 7 },
+  { x1: 0, y1: 0, x2: 0, y2: 0, sag: 0, bulbs: 7 },
+]
+
 export function drawFinale(
   ctx: CanvasRenderingContext2D,
   geo: PavilionGeometry,
@@ -760,12 +835,28 @@ export function drawFinale(
   night: number,
 ): void {
   if (night <= 0.01) return
-  const spans: FestoonSpan[] = [
-    { x1: geo.frontLeftX - 6, y1: geo.eaveY + 6, x2: geo.cx, y2: geo.eaveY + 6, sag: 22 + Math.sin(time * 0.9) * 3, bulbs: 7 },
-    { x1: geo.cx, y1: geo.eaveY + 6, x2: geo.frontRightX + 6, y2: geo.eaveY + 6, sag: 22 + Math.sin(time * 0.9 + 1.4) * 3, bulbs: 7 },
-    { x1: geo.backLeftX, y1: geo.backTopY, x2: geo.backRightX, y2: geo.backTopY, sag: 26 + Math.sin(time * 0.8 + 0.6) * 3, bulbs: 7 },
-  ]
-  drawFestoonLights(ctx, spans, time, night)
+  const s0 = FINALE_SPANS[0]
+  s0.x1 = geo.frontLeftX - 6
+  s0.y1 = geo.eaveY + 6
+  s0.x2 = geo.cx
+  s0.y2 = geo.eaveY + 6
+  s0.sag = 22 + Math.sin(time * 0.9) * 3
+  s0.bulbs = 7
+  const s1 = FINALE_SPANS[1]
+  s1.x1 = geo.cx
+  s1.y1 = geo.eaveY + 6
+  s1.x2 = geo.frontRightX + 6
+  s1.y2 = geo.eaveY + 6
+  s1.sag = 22 + Math.sin(time * 0.9 + 1.4) * 3
+  s1.bulbs = 7
+  const s2 = FINALE_SPANS[2]
+  s2.x1 = geo.backLeftX
+  s2.y1 = geo.backTopY
+  s2.x2 = geo.backRightX
+  s2.y2 = geo.backTopY
+  s2.sag = 26 + Math.sin(time * 0.8 + 0.6) * 3
+  s2.bulbs = 7
+  drawFestoonLights(ctx, FINALE_SPANS, time, night)
 
   const kinds = ['crimson', 'emerald', 'blue', 'gold'] as const
   const spanW = geo.frontRightX - geo.frontLeftX + 12

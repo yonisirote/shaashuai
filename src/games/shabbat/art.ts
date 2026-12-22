@@ -80,24 +80,38 @@ const SKY_KEYS: readonly SkyKey[] = [
   { t: 1, top: [72, 86, 148], mid: [222, 120, 126], hor: [255, 168, 98] },
 ]
 
-function mixRgb(a: RGB, b: RGB, t: number): [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
+type SkyRGB = [number, number, number]
+const skyOut: { top: SkyRGB; mid: SkyRGB; hor: SkyRGB } = {
+  top: [0, 0, 0],
+  mid: [0, 0, 0],
+  hor: [0, 0, 0],
+}
+function mixRgbInto(out: SkyRGB, a: RGB, b: RGB, t: number): void {
+  out[0] = lerp(a[0], b[0], t)
+  out[1] = lerp(a[1], b[1], t)
+  out[2] = lerp(a[2], b[2], t)
 }
 function css(c: RGB, a = 1): string {
   return `rgba(${c[0] | 0}, ${c[1] | 0}, ${c[2] | 0}, ${a})`
 }
-function skyAt(p: number): { top: RGB; mid: RGB; hor: RGB } {
+function skyAt(p: number): { top: SkyRGB; mid: SkyRGB; hor: SkyRGB } {
   const t = clamp(p, 0, 1)
   for (let i = 1; i < SKY_KEYS.length; i++) {
     const a = SKY_KEYS[i - 1]
     const b = SKY_KEYS[i]
     if (t <= b.t) {
       const k = (t - a.t) / (b.t - a.t)
-      return { top: mixRgb(a.top, b.top, k), mid: mixRgb(a.mid, b.mid, k), hor: mixRgb(a.hor, b.hor, k) }
+      mixRgbInto(skyOut.top, a.top, b.top, k)
+      mixRgbInto(skyOut.mid, a.mid, b.mid, k)
+      mixRgbInto(skyOut.hor, a.hor, b.hor, k)
+      return skyOut
     }
   }
   const last = SKY_KEYS[SKY_KEYS.length - 1]
-  return { top: last.top, mid: last.mid, hor: last.hor }
+  mixRgbInto(skyOut.top, last.top, last.top, 0)
+  mixRgbInto(skyOut.mid, last.mid, last.mid, 0)
+  mixRgbInto(skyOut.hor, last.hor, last.hor, 0)
+  return skyOut
 }
 
 function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string, alpha: number): void {
@@ -128,6 +142,29 @@ function bakeStrip(img: HTMLImageElement, dh: number, tint: string | null): Stri
     }
   })
   return { canvas: cache.canvas, w, h: dh }
+}
+
+interface CachedGradients {
+  wallShadow: CanvasGradient
+  groundFalloff: CanvasGradient
+  roadMaxY: number
+  roadGrad: CanvasGradient | null
+}
+const staticGradientCache = new WeakMap<CanvasRenderingContext2D, CachedGradients>()
+
+function getCachedGradients(ctx: CanvasRenderingContext2D): CachedGradients {
+  let cached = staticGradientCache.get(ctx)
+  if (!cached) {
+    const wallShadow = ctx.createLinearGradient(0, SIDEWALK_Y, 0, SIDEWALK_Y + 36)
+    wallShadow.addColorStop(0, 'rgba(70, 44, 28, 0.38)')
+    wallShadow.addColorStop(1, 'rgba(70, 44, 28, 0)')
+    const groundFalloff = ctx.createLinearGradient(0, GROUND_Y + 20, 0, WORLD_H)
+    groundFalloff.addColorStop(0, 'rgba(60, 38, 26, 0)')
+    groundFalloff.addColorStop(1, 'rgba(60, 38, 26, 0.28)')
+    cached = { wallShadow, groundFalloff, roadMaxY: NaN, roadGrad: null }
+    staticGradientCache.set(ctx, cached)
+  }
+  return cached
 }
 
 interface BakedParallax {
@@ -645,29 +682,28 @@ export class ShabbatRenderer {
         ctx.fillRect(b.minX, SIDEWALK_Y, b.width, paveH)
       }
     }
+    const grads = getCachedGradients(ctx)
     if (b.maxY > paveBottom) {
       // Curb lip + smooth roadway extending down to viewport bottom
       ctx.fillStyle = '#9c8364'
       ctx.fillRect(b.minX - 2, paveBottom - 2, b.width + 4, 14)
       ctx.fillStyle = '#6f5944'
       ctx.fillRect(b.minX - 2, paveBottom + 10, b.width + 4, 6)
-      const roadGrad = ctx.createLinearGradient(0, paveBottom + 14, 0, b.maxY)
-      roadGrad.addColorStop(0, '#5a504b')
-      roadGrad.addColorStop(0.35, '#433c39')
-      roadGrad.addColorStop(1, '#2a2524')
-      ctx.fillStyle = roadGrad
+      if (grads.roadMaxY !== b.maxY || !grads.roadGrad) {
+        const roadGrad = ctx.createLinearGradient(0, paveBottom + 14, 0, b.maxY)
+        roadGrad.addColorStop(0, '#5a504b')
+        roadGrad.addColorStop(0.35, '#433c39')
+        roadGrad.addColorStop(1, '#2a2524')
+        grads.roadMaxY = b.maxY
+        grads.roadGrad = roadGrad
+      }
+      ctx.fillStyle = grads.roadGrad
       ctx.fillRect(b.minX - 2, paveBottom + 14, b.width + 4, b.maxY - paveBottom)
     }
     // Wall shadow cast on the pavement + nearer-is-darker falloff.
-    const sh = ctx.createLinearGradient(0, SIDEWALK_Y, 0, SIDEWALK_Y + 36)
-    sh.addColorStop(0, 'rgba(70, 44, 28, 0.38)')
-    sh.addColorStop(1, 'rgba(70, 44, 28, 0)')
-    ctx.fillStyle = sh
+    ctx.fillStyle = grads.wallShadow
     ctx.fillRect(b.minX, SIDEWALK_Y, b.width, 36)
-    const fall = ctx.createLinearGradient(0, GROUND_Y + 20, 0, WORLD_H)
-    fall.addColorStop(0, 'rgba(60, 38, 26, 0)')
-    fall.addColorStop(1, 'rgba(60, 38, 26, 0.28)')
-    ctx.fillStyle = fall
+    ctx.fillStyle = grads.groundFalloff
     ctx.fillRect(b.minX, GROUND_Y + 20, b.width, Math.max(0, b.maxY - GROUND_Y - 20))
     // Warm sundown glow over the foreground (stays warm golden-rose, never night black).
     const dusk = smoothstep(0.6, 1, p) * 0.14

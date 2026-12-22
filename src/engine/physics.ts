@@ -168,6 +168,11 @@ interface Particle {
 export class ParticlePool {
   private readonly pool: Particle[]
   private cursor = 0
+  private _activeCount = 0
+
+  get activeCount(): number {
+    return this._activeCount
+  }
 
   constructor(capacity = 260) {
     this.pool = Array.from({ length: capacity }, (_, i) => ({
@@ -191,25 +196,32 @@ export class ParticlePool {
   }
 
   clear(): void {
+    if (this._activeCount === 0) return
     for (let i = 0; i < this.pool.length; i++) this.pool[i].active = false
+    this._activeCount = 0
   }
 
   spawn(opts: ParticleSpawn): void {
     const len = this.pool.length
     let slot: Particle | null = null
-    for (let i = 0; i < len; i++) {
-      const idx = (this.cursor + i) % len
-      if (!this.pool[idx].active) {
-        slot = this.pool[idx]
-        this.cursor = (idx + 1) % len
-        break
+    if (this._activeCount < len) {
+      for (let i = 0; i < len; i++) {
+        const idx = (this.cursor + i) % len
+        if (!this.pool[idx].active) {
+          slot = this.pool[idx]
+          this.cursor = (idx + 1) % len
+          break
+        }
       }
     }
     if (!slot) {
       slot = this.pool[this.cursor]
       this.cursor = (this.cursor + 1) % len
     }
-    slot.active = true
+    if (!slot.active) {
+      slot.active = true
+      this._activeCount++
+    }
     slot.kind = opts.kind
     slot.x = opts.x
     slot.y = opts.y
@@ -231,13 +243,17 @@ export class ParticlePool {
   }
 
   update(dt: number): void {
+    if (this._activeCount === 0) return
     const safeDt = Math.min(dt, 0.05)
-    for (let i = 0; i < this.pool.length; i++) {
+    let remaining = this._activeCount
+    for (let i = 0; i < this.pool.length && remaining > 0; i++) {
       const p = this.pool[i]
       if (!p.active) continue
+      remaining--
       p.age += safeDt
       if (p.age >= p.life) {
         p.active = false
+        this._activeCount--
         continue
       }
       p.vx += p.ax * safeDt
@@ -249,9 +265,12 @@ export class ParticlePool {
   }
 
   draw(ctx: CanvasRenderingContext2D, time = 0): void {
-    for (let i = 0; i < this.pool.length; i++) {
+    if (this._activeCount === 0) return
+    let remaining = this._activeCount
+    for (let i = 0; i < this.pool.length && remaining > 0; i++) {
       const p = this.pool[i]
       if (!p.active) continue
+      remaining--
       const t = p.age / p.life
       const fadeIn = t < 0.14 ? t / 0.14 : 1
       const fadeOut = t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1
@@ -260,7 +279,7 @@ export class ParticlePool {
 
       ctx.save()
       ctx.translate(p.x, p.y)
-      ctx.rotate(p.rot)
+      if (p.rot !== 0) ctx.rotate(p.rot)
       ctx.globalAlpha = alpha
 
       switch (p.kind) {

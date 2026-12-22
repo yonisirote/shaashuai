@@ -71,6 +71,13 @@ const PREVIEW_SOURCES: Record<PreviewKind, Record<string, string>> = {
   },
 }
 
+let sharedShabbatRenderer: ShabbatRenderer | null = null
+
+function getShabbatRenderer(): ShabbatRenderer {
+  if (!sharedShabbatRenderer) sharedShabbatRenderer = new ShabbatRenderer()
+  return sharedShabbatRenderer
+}
+
 function createPreviewState(seed: number): PreviewState {
   const vp: ViewportState = {
     cssW: PREVIEW_W,
@@ -89,7 +96,7 @@ function createPreviewState(seed: number): PreviewState {
     spot: new SpotlightMask(),
     vp,
     rnd: mulberry32(seed),
-    shabbat: new ShabbatRenderer(),
+    shabbat: getShabbatRenderer(),
   }
 }
 
@@ -547,14 +554,26 @@ async function loadPreviewImages(kind: PreviewKind): Promise<PreviewImages> {
   return out
 }
 
+const previewCache = new Map<string, HTMLCanvasElement>()
+
 /**
  * Render a single static illustration frame for a home game card (no motion loop).
  */
 export function startPreview(canvas: HTMLCanvasElement, kind: PreviewKind): () => void {
+  const pixel = Math.min(window.devicePixelRatio || 1, 2) >= 1.5 ? 1.5 : 1
+  const key = `${kind}:${pixel}`
+  const cached = previewCache.get(key)
+  if (cached) {
+    canvas.width = cached.width
+    canvas.height = cached.height
+    const cachedCtx = canvas.getContext('2d')
+    if (cachedCtx) cachedCtx.drawImage(cached, 0, 0)
+    return () => {}
+  }
+
   const ctx = canvas.getContext('2d')
   if (!ctx) return () => {}
 
-  const pixel = Math.min(window.devicePixelRatio || 1, 2) >= 1.5 ? 1.5 : 1
   canvas.width = Math.round(PREVIEW_W * pixel)
   canvas.height = Math.round(PREVIEW_H * pixel)
 
@@ -572,7 +591,19 @@ export function startPreview(canvas: HTMLCanvasElement, kind: PreviewKind): () =
   paint({})
   void loadPreviewImages(kind).then((loaded) => {
     if (disposed) return
-    paint(loaded)
+    const off = document.createElement('canvas')
+    off.width = canvas.width
+    off.height = canvas.height
+    const offCtx = off.getContext('2d')
+    if (offCtx) {
+      offCtx.setTransform(pixel, 0, 0, pixel, 0, 0)
+      draw(offCtx, staticTime, loaded, st)
+      previewCache.set(key, off)
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.drawImage(off, 0, 0)
+    } else {
+      paint(loaded)
+    }
   })
 
   return () => {

@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import {
+  prefersReducedMotion,
   sfx,
   stopAmbience,
   stopChametz,
   stopHanukkahMusic,
   stopShabbatSounds,
   unlockAudio,
-  useViewport,
 } from '../engine'
 import { stopBrachotAudio } from '../games/brachot/audio'
 import { navigate, type Route } from '../navigation'
@@ -167,7 +167,7 @@ function GameCard({ card }: { card: GameCardSpec }) {
 
 export function Home() {
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null)
-  const { viewport } = useViewport(bgCanvasRef)
+  const reducedMotion = prefersReducedMotion()
 
   useEffect(() => {
     stopAmbience()
@@ -202,7 +202,7 @@ export function Home() {
       >
         <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col items-center justify-center gap-6 px-2 py-3 sm:gap-8 sm:px-4 sm:py-4">
           <header className="flex items-center justify-center gap-3.5 sm:gap-4">
-            <SunCrest reducedMotion={viewport.reducedMotion} />
+            <SunCrest reducedMotion={reducedMotion} />
             <h1
               lang="he"
               dir="rtl"

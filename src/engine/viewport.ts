@@ -154,8 +154,17 @@ export function useViewport(
       const w = el?.clientWidth || window.innerWidth
       const h = el?.clientHeight || window.innerHeight
       const next = computeViewport(w, h, { bottomReservePx })
+      const prev = viewportRef.current
       viewportRef.current = next
-      setViewport(next)
+      if (
+        prev.cssW !== next.cssW ||
+        prev.cssH !== next.cssH ||
+        prev.dpr !== next.dpr ||
+        prev.reducedMotion !== next.reducedMotion ||
+        prev.isLowPower !== next.isLowPower
+      ) {
+        setViewport(next)
+      }
     }
 
     update()

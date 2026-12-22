@@ -57,6 +57,7 @@ import {
   drawSkyBlockEffect,
   drawWindGust,
   type SkyBlockAnim,
+  type WallMaterial,
   type WindGustAnim,
 } from './pavilion'
 
@@ -112,6 +113,24 @@ const WALL_SFX: Record<string, 'wood' | 'stone' | 'bricks' | 'canvas' | 'metal'>
   'metal-wall': 'metal',
 }
 
+function compactTimed<T extends { t0: number }>(list: T[], now: number, life: number): void {
+  if (list.length === 0) return
+  let expired = false
+  for (let i = 0; i < list.length; i++) {
+    if (now - list[i].t0 >= life) {
+      expired = true
+      break
+    }
+  }
+  if (!expired) return
+  let write = 0
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i]
+    if (now - item.t0 < life) list[write++] = item
+  }
+  list.length = write
+}
+
 function makeStageItems(stage: SukkahStage): ItemState[] {
   return getTraySpotsForStage(stage).map((spot, i) => {
     const pos = new Spring2D(spot.x, spot.y + 84, REST_STIFF, REST_DAMP)
@@ -134,6 +153,9 @@ export default function SukkahGame() {
   const { images, ready } = useImageMap(SOURCES)
   const imagesRef = useRef(images)
   imagesRef.current = images
+  const wallTexturesRef = useRef<Partial<Record<WallMaterial, HTMLImageElement>>>({})
+  const ornamentsRef = useRef<{ pomegranate?: HTMLImageElement; etrog?: HTMLImageElement }>({})
+  const syncedImagesRef = useRef<typeof images | null>(null)
 
   const [muted, setMutedState] = useState(() => isSoundMuted())
   const [stageUI, setStageUI] = useState<SukkahStage>('spot')
@@ -478,12 +500,13 @@ export default function SukkahGame() {
   // Render loop
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
+    const ctx = canvas?.getContext('2d', { alpha: false })
     if (!canvas || !ctx) return
     let raf = 0
     let last = performance.now()
 
     const frame = (now: number) => {
+      if (document.hidden) return
       raf = requestAnimationFrame(frame)
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
@@ -491,12 +514,27 @@ export default function SukkahGame() {
       const t = clockRef.current
       const vp = viewportRef.current
       const imgs = imagesRef.current
+      if (syncedImagesRef.current !== imgs) {
+        syncedImagesRef.current = imgs
+        const wallTextures = wallTexturesRef.current
+        wallTextures['wood-panels'] = imgs['wall:wood-panels']
+        wallTextures.stone = imgs['wall:stone']
+        wallTextures.bricks = imgs['wall:bricks']
+        wallTextures['tied-curtain'] = imgs['wall:tied-curtain']
+        wallTextures['metal-wall'] = imgs['wall:metal-wall']
+        const ornaments = ornamentsRef.current
+        ornaments.pomegranate = imgs['orn:pomegranate']
+        ornaments.etrog = imgs['orn:etrog']
+      }
       const particles = particlesRef.current
       const stage = stageRef.current
       const geo = geoRef.current
 
       // --- update
-      for (const key of Object.keys(agesRef.current)) agesRef.current[key] += dt
+      const ages = agesRef.current
+      for (const key in ages) {
+        if (ages[key] < 1) ages[key] += dt
+      }
       if (geo && framePopRef.current < 1) {
         framePopRef.current = Math.min(1, framePopRef.current + dt / 0.45)
       }
@@ -552,9 +590,9 @@ export default function SukkahGame() {
       }
 
       particles.update(dt)
-      burstsRef.current = burstsRef.current.filter((b) => t - b.t0 < BURST_LIFE)
-      skyBlocksRef.current = skyBlocksRef.current.filter((a) => t - a.t0 < 1.35)
-      windGustsRef.current = windGustsRef.current.filter((w) => t - w.t0 < 0.85)
+      compactTimed(burstsRef.current, t, BURST_LIFE)
+      compactTimed(skyBlocksRef.current, t, 1.35)
+      compactTimed(windGustsRef.current, t, 0.85)
       if (openSkyFlashRef.current && t - openSkyFlashRef.current.t0 > 1.4) {
         openSkyFlashRef.current = null
       }
@@ -586,17 +624,8 @@ export default function SukkahGame() {
           slots: slotsRef.current,
           ages: agesRef.current,
           images: imgs,
-          wallTextures: {
-            'wood-panels': imgs['wall:wood-panels'],
-            stone: imgs['wall:stone'],
-            bricks: imgs['wall:bricks'],
-            'tied-curtain': imgs['wall:tied-curtain'],
-            'metal-wall': imgs['wall:metal-wall'],
-          },
-          ornaments: {
-            pomegranate: imgs['orn:pomegranate'],
-            etrog: imgs['orn:etrog'],
-          },
+          wallTextures: wallTexturesRef.current,
+          ornaments: ornamentsRef.current,
           time: t,
           night: nightRef.current,
           activeRole,
@@ -662,8 +691,19 @@ export default function SukkahGame() {
       }
     }
 
-    raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
+    const onVisibility = () => {
+      cancelAnimationFrame(raf)
+      if (document.hidden) return
+      last = performance.now()
+      raf = requestAnimationFrame(frame)
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    if (!document.hidden) raf = requestAnimationFrame(frame)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      cancelAnimationFrame(raf)
+    }
   }, [viewportRef])
 
   const toggleMute = useCallback(() => {

@@ -178,16 +178,75 @@ function drawClouds(
   ctx.globalAlpha = 1
 }
 
+const FLOWER_HEAD_R = 6
+const FLOWER_HEAD_SIZE = 24
+
+function makeFlowerHeadSprite(kind: 0 | 1, color: string): OffscreenCache {
+  const size = FLOWER_HEAD_SIZE
+  return createOffscreenCache(
+    size,
+    size,
+    (c) => {
+      const c0 = size / 2
+      if (kind === 0) {
+        c.fillStyle = color
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2
+          c.beginPath()
+          c.arc(
+            c0 + Math.cos(a) * FLOWER_HEAD_R * 0.85,
+            c0 + Math.sin(a) * FLOWER_HEAD_R * 0.85,
+            FLOWER_HEAD_R * 0.62,
+            0,
+            Math.PI * 2,
+          )
+          c.fill()
+        }
+        c.fillStyle = '#e8a21c'
+        c.beginPath()
+        c.arc(c0, c0, FLOWER_HEAD_R * 0.5, 0, Math.PI * 2)
+        c.fill()
+      } else {
+        c.fillStyle = color
+        c.beginPath()
+        c.ellipse(c0, c0, FLOWER_HEAD_R * 0.9, FLOWER_HEAD_R * 1.3, 0, 0, Math.PI * 2)
+        c.fill()
+        c.fillStyle = 'rgba(255, 255, 255, 0.45)'
+        c.beginPath()
+        c.arc(c0 - FLOWER_HEAD_R * 0.25, c0 - FLOWER_HEAD_R * 0.4, FLOWER_HEAD_R * 0.35, 0, Math.PI * 2)
+        c.fill()
+      }
+    },
+    2,
+  )
+}
+
+function buildFlowerHeadSprites(): Map<string, OffscreenCache> {
+  const map = new Map<string, OffscreenCache>()
+  for (const color of FLOWER_COLORS) {
+    map.set(`0:${color}`, makeFlowerHeadSprite(0, color))
+    map.set(`1:${color}`, makeFlowerHeadSprite(1, color))
+  }
+  return map
+}
+
 function drawMeadow(
   ctx: CanvasRenderingContext2D,
   flowers: Flower[],
+  headSprites: Map<string, OffscreenCache>,
   b: WorldBounds,
   time: number,
 ): void {
   ctx.save()
   ctx.lineCap = 'round'
   for (const f of flowers) {
-    if (f.x < b.minX - 30 || f.x > b.maxX + 30 || f.y > b.maxY + 40) continue
+    if (
+      f.x < b.minX - 30 ||
+      f.x > b.maxX + 30 ||
+      f.y > b.maxY + 40 ||
+      f.y - f.h - f.amp < b.minY - 20
+    )
+      continue
     const sway = Math.sin(time * 1.25 + f.phase + f.x * 0.01) * f.amp
     const tx = f.x + sway
     const ty = f.y - f.h
@@ -209,45 +268,64 @@ function drawMeadow(
     ctx.moveTo(f.x, f.y)
     ctx.quadraticCurveTo(f.x + sway * 0.2, f.y - f.h * 0.55, tx, ty)
     ctx.stroke()
-    // head
-    if (f.kind === 0) {
-      ctx.fillStyle = f.color
-      for (let p = 0; p < 5; p++) {
-        const a = (p / 5) * Math.PI * 2 + sway * 0.05
-        ctx.beginPath()
-        ctx.arc(tx + Math.cos(a) * f.r * 0.85, ty + Math.sin(a) * f.r * 0.85, f.r * 0.62, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      ctx.fillStyle = '#e8a21c'
-      ctx.beginPath()
-      ctx.arc(tx, ty, f.r * 0.5, 0, Math.PI * 2)
-      ctx.fill()
-    } else {
-      ctx.fillStyle = f.color
-      ctx.beginPath()
-      ctx.ellipse(tx, ty, f.r * 0.9, f.r * 1.3, sway * 0.04, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'
-      ctx.beginPath()
-      ctx.arc(tx - f.r * 0.25, ty - f.r * 0.4, f.r * 0.35, 0, Math.PI * 2)
-      ctx.fill()
+    // head: cached per (kind, color)
+    const sprite = headSprites.get(`${f.kind}:${f.color}`)
+    if (sprite) {
+      const scale = f.r / FLOWER_HEAD_R
+      const dim = FLOWER_HEAD_SIZE * scale
+      ctx.save()
+      ctx.translate(tx, ty)
+      ctx.rotate(sway * (f.kind === 0 ? 0.05 : 0.04))
+      ctx.drawImage(sprite.canvas, -dim / 2, -dim / 2, dim, dim)
+      ctx.restore()
     }
   }
   ctx.restore()
 }
 
+function makeLetterSprites(letters: FloatingLetter[]): OffscreenCache[] {
+  const measure = document.createElement('canvas').getContext('2d')
+  return letters.map((l) => {
+    const font = `800 ${l.size}px Heebo, "Noto Sans Hebrew", "Arial Hebrew", sans-serif`
+    let textW = l.size
+    if (measure) {
+      measure.font = font
+      textW = measure.measureText(l.ch).width
+    }
+    const w = Math.ceil(textW + l.size * 0.5 + 12)
+    const h = Math.ceil(l.size * 1.5 + 12)
+    return createOffscreenCache(
+      w,
+      h,
+      (c) => {
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.lineJoin = 'round'
+        c.font = font
+        c.lineWidth = 3
+        c.strokeStyle = 'rgba(140, 90, 30, 0.55)'
+        c.fillStyle = 'rgba(255, 246, 214, 1)'
+        c.strokeText(l.ch, w / 2, h / 2)
+        c.fillText(l.ch, w / 2, h / 2)
+      },
+      2,
+    )
+  })
+}
+
 function drawLetters(
   ctx: CanvasRenderingContext2D,
   letters: FloatingLetter[],
+  sprites: OffscreenCache[],
   b: WorldBounds,
   time: number,
 ): void {
   const bandW = Math.min(220, Math.max(60, b.width * 0.13))
   ctx.save()
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.lineJoin = 'round'
-  for (const l of letters) {
+  for (let i = 0; i < letters.length; i++) {
+    const l = letters[i]
+    const sprite = sprites[i]
+    if (!sprite) continue
     const baseX = l.side < 0 ? b.minX + 28 + l.u * bandW : b.maxX - 28 - l.u * bandW
     const x = baseX + Math.cos(time * l.speed * 0.8 + l.phase) * 12
     const yRange = Math.max(300, b.height - 140)
@@ -256,12 +334,7 @@ function drawLetters(
     ctx.translate(x, y)
     ctx.rotate(Math.sin(time * l.speed * 0.6 + l.phase) * 0.14)
     ctx.globalAlpha = l.alpha
-    ctx.font = `800 ${l.size}px Heebo, "Noto Sans Hebrew", "Arial Hebrew", sans-serif`
-    ctx.lineWidth = 3
-    ctx.strokeStyle = 'rgba(140, 90, 30, 0.55)'
-    ctx.strokeText(l.ch, 0, 0)
-    ctx.fillStyle = 'rgba(255, 246, 214, 1)'
-    ctx.fillText(l.ch, 0, 0)
+    ctx.drawImage(sprite.canvas, -sprite.w / 2, -sprite.h / 2, sprite.w, sprite.h)
     ctx.restore()
   }
   ctx.restore()
@@ -278,6 +351,8 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
   const flowers = buildFlowers()
   const clouds = buildClouds()
   const cloudSprite = makeCloudSprite()
+  const flowerHeadSprites = buildFlowerHeadSprites()
+  let letterSprites = makeLetterSprites(letters)
   const pollen = new ParticlePool(140)
   const rnd = mulberry32(909)
 
@@ -353,7 +428,7 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
 
     drawSunbeams(ctx, 1100, -90, time, 0.075)
     drawClouds(ctx, cloudSprite, clouds, b, time)
-    drawMeadow(ctx, flowers, b, time)
+    drawMeadow(ctx, flowers, flowerHeadSprites, b, time)
 
     if (!vp.reducedMotion) {
       spawnAcc += dt * (vp.isLowPower ? 2.5 : 5)
@@ -364,7 +439,7 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
       pollen.update(dt)
     }
     pollen.draw(ctx, time)
-    drawLetters(ctx, letters, b, time)
+    drawLetters(ctx, letters, letterSprites, b, time)
   }
 
   const frame = (now: number): void => {
@@ -374,11 +449,16 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
     last = now
     time += dt
     render(dt)
-    if (!vp.reducedMotion) raf = requestAnimationFrame(frame)
+    if (!vp.reducedMotion && !document.hidden) raf = requestAnimationFrame(frame)
   }
 
   const kick = (): void => {
     if (disposed) return
+    if (document.hidden) {
+      if (raf) cancelAnimationFrame(raf)
+      raf = 0
+      return
+    }
     if (vp.reducedMotion) {
       if (raf) cancelAnimationFrame(raf)
       raf = 0
@@ -387,6 +467,16 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
     } else if (!raf) {
       last = 0
       raf = requestAnimationFrame(frame)
+    }
+  }
+
+  const onVisibilityChange = (): void => {
+    if (disposed) return
+    if (document.hidden) {
+      if (raf) cancelAnimationFrame(raf)
+      raf = 0
+    } else {
+      kick()
     }
   }
 
@@ -412,6 +502,19 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null
   ro?.observe(canvas)
   window.addEventListener('resize', onResize)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+
+  const fonts = typeof document !== 'undefined' ? document.fonts : undefined
+  if (fonts && fonts.ready) {
+    fonts.ready
+      .then(() => {
+        if (disposed) return
+        letterSprites = makeLetterSprites(letters)
+        kick()
+      })
+      .catch(() => {})
+  }
+
   kick()
 
   return () => {
@@ -419,5 +522,6 @@ export function startHubCanvas(canvas: HTMLCanvasElement): () => void {
     if (raf) cancelAnimationFrame(raf)
     ro?.disconnect()
     window.removeEventListener('resize', onResize)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
   }
 }

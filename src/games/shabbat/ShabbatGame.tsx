@@ -23,6 +23,7 @@ import {
   WORLD_W,
   featureScreenX,
   rewardCenter,
+  type SceneFrame,
 } from './art'
 import { createCourse, createInitialRunner, jumpRunner, stepRunner } from './engine'
 import {
@@ -270,7 +271,7 @@ export function ShabbatGame() {
         stopAmbience()
       }
     }
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) {
       return () => {
         stopShabbatSounds()
@@ -309,6 +310,14 @@ export function ShabbatGame() {
       triggerJump()
     }
     window.addEventListener('keydown', onKeyDown)
+
+    const paddedBounds: WorldBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0, width: 0, height: 0 }
+    const sceneFrame: SceneFrame = {
+      images: imagesRef.current,
+      course: courseRef.current,
+      runner: runnerRef.current,
+      time: 0,
+    }
 
     let raf = 0
     let last = performance.now()
@@ -351,33 +360,47 @@ export function ShabbatGame() {
 
       setupCanvas(canvas, ctx, vp)
       const bounds = vp.worldBounds
-      const paddedBounds: WorldBounds = {
-        minX: bounds.minX - 16,
-        maxX: bounds.maxX + 16,
-        minY: bounds.minY - 16,
-        maxY: bounds.maxY + 16,
-        width: bounds.width + 32,
-        height: bounds.height + 32,
-      }
+      paddedBounds.minX = bounds.minX - 16
+      paddedBounds.maxX = bounds.maxX + 16
+      paddedBounds.minY = bounds.minY - 16
+      paddedBounds.maxY = bounds.maxY + 16
+      paddedBounds.width = bounds.width + 32
+      paddedBounds.height = bounds.height + 32
 
       ctx.save()
       if (!vp.reducedMotion) {
         ctx.translate(shakeOffset.x, shakeOffset.y)
       }
-      renderer.draw(ctx, paddedBounds, {
-        images: imagesRef.current,
-        course,
-        runner,
-        time,
-      })
+      sceneFrame.images = imagesRef.current
+      sceneFrame.course = course
+      sceneFrame.runner = runner
+      sceneFrame.time = time
+      renderer.draw(ctx, paddedBounds, sceneFrame)
       particles.draw(ctx, time)
       ctx.restore()
     }
 
-    raf = requestAnimationFrame(frame)
+    const start = () => {
+      if (raf) return
+      last = performance.now()
+      raf = requestAnimationFrame(frame)
+    }
+    const stop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf)
+        raf = 0
+      }
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) stop()
+      else start()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    if (!document.hidden) start()
 
     return () => {
-      cancelAnimationFrame(raf)
+      stop()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       detachPointer()
       window.removeEventListener('keydown', onKeyDown)
       stopShabbatSounds()
@@ -394,11 +417,9 @@ export function ShabbatGame() {
       aria-label={`${uniqueCount} of ${REWARD_IDS.length} Shabbat items collected`}
       className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 transition-colors duration-300"
       style={{
-        background: 'rgba(255, 250, 238, 0.88)',
-        border: '1.5px solid rgba(255, 255, 255, 0.85)',
+        background: 'rgba(255, 250, 238, 0.94)',
+        border: '1.5px solid rgba(255, 255, 255, 0.92)',
         boxShadow: '0 6px 18px rgba(32, 24, 16, 0.2)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
       }}
     >
       {REWARD_IDS.map((id) => {

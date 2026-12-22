@@ -55,18 +55,21 @@ const FINALE_FADE_SECONDS = 1.8
 const DARKNESS = 0.92
 
 function buildSources(): Record<string, string> {
+  // Prioritized key order so Room 1, tools, covers, and foods load/paint first.
   const out: Record<string, string> = {
-    finale: FINALE_SRC,
+    [`room:${ROOMS[0].id}`]: ROOMS[0].src,
     'tool:candle': CANDLE_TOOL_SRC,
     'tool:feather': FEATHER_TOOL_SRC,
   }
-  for (const id of [...CHAMETZ_FOODS, ...KOSHER_FOODS] as FoodId[]) out[`food:${id}`] = FOOD_SRC[id]
   for (const [kind, url] of Object.entries(COVER_SRC)) {
     if (url) out[`cover:${kind}`] = url
   }
-  ROOMS.forEach((r) => {
+  for (const id of [...CHAMETZ_FOODS, ...KOSHER_FOODS] as FoodId[]) out[`food:${id}`] = FOOD_SRC[id]
+  for (let i = 1; i < ROOMS.length; i++) {
+    const r = ROOMS[i]
     out[`room:${r.id}`] = r.src
-  })
+  }
+  out.finale = FINALE_SRC
   return out
 }
 const IMAGE_SOURCES = buildSources()
@@ -212,6 +215,34 @@ function drawFeather(
   ctx.restore()
 }
 
+const flameGradients = new WeakMap<CanvasRenderingContext2D, CanvasGradient>()
+
+function getFlameGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let fg = flameGradients.get(ctx)
+  if (!fg) {
+    fg = ctx.createLinearGradient(0, 0, 0, -24)
+    fg.addColorStop(0, '#fff7d6')
+    fg.addColorStop(0.45, '#ffc94d')
+    fg.addColorStop(1, '#ff7a1a')
+    flameGradients.set(ctx, fg)
+  }
+  return fg
+}
+
+const fallbackFlameGradients = new WeakMap<CanvasRenderingContext2D, CanvasGradient>()
+
+function getFallbackFlameGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let fg = fallbackFlameGradients.get(ctx)
+  if (!fg) {
+    fg = ctx.createLinearGradient(0, 0, 0, -22)
+    fg.addColorStop(0, '#fff7d6')
+    fg.addColorStop(0.45, '#ffc94d')
+    fg.addColorStop(1, '#ff7a1a')
+    fallbackFlameGradients.set(ctx, fg)
+  }
+  return fg
+}
+
 function drawCandle(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -238,11 +269,7 @@ function drawCandle(
     ctx.save()
     ctx.translate(sway, -67)
     ctx.scale(1, fl)
-    const fg = ctx.createLinearGradient(0, 0, 0, -24)
-    fg.addColorStop(0, '#fff7d6')
-    fg.addColorStop(0.45, '#ffc94d')
-    fg.addColorStop(1, '#ff7a1a')
-    ctx.fillStyle = fg
+    ctx.fillStyle = getFlameGradient(ctx)
     ctx.beginPath()
     ctx.moveTo(0, 2)
     ctx.bezierCurveTo(-8, -3, -6, -15, 0, -24)
@@ -306,11 +333,7 @@ function drawCandle(
   ctx.save()
   ctx.translate(sway, -54)
   ctx.scale(1, fl)
-  const fg = ctx.createLinearGradient(0, 0, 0, -22)
-  fg.addColorStop(0, '#fff7d6')
-  fg.addColorStop(0.45, '#ffc94d')
-  fg.addColorStop(1, '#ff7a1a')
-  ctx.fillStyle = fg
+  ctx.fillStyle = getFallbackFlameGradient(ctx)
   ctx.beginPath()
   ctx.moveTo(0, 2)
   ctx.bezierCurveTo(-8, -3, -6, -14, 0, -23)
@@ -347,7 +370,8 @@ function drawBonfire(ctx: CanvasRenderingContext2D, t: number, k: number): void 
   drawSpriteGlow(ctx, FIRE_X, FIRE_Y - 40, 60 + 150 * k, 'gold', 0.6 * k)
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  FLAME_LAYERS.forEach((layer, li) => {
+  for (let li = 0; li < FLAME_LAYERS.length; li++) {
+    const layer = FLAME_LAYERS[li]
     for (let j = 0; j < layer.n; j++) {
       const u = (j + 0.5) / layer.n - 0.5
       const ox = u * layer.spread * 2
@@ -359,7 +383,9 @@ function drawBonfire(ctx: CanvasRenderingContext2D, t: number, k: number): void 
       if (hh < 4) continue
       const sway = Math.sin(t * 3 + j * 1.9 + li) * 15 * k
       const bx = FIRE_X + ox
-      const [r, g, b] = layer.rgb
+      const r = layer.rgb[0]
+      const g = layer.rgb[1]
+      const b = layer.rgb[2]
       const grad = ctx.createLinearGradient(0, FIRE_Y, 0, FIRE_Y - hh)
       grad.addColorStop(0, `rgba(${r},${g},${b},0.78)`)
       grad.addColorStop(0.65, `rgba(${r},${g},${b},0.34)`)
@@ -372,7 +398,7 @@ function drawBonfire(ctx: CanvasRenderingContext2D, t: number, k: number): void 
       ctx.closePath()
       ctx.fill()
     }
-  })
+  }
   ctx.restore()
 }
 
@@ -431,7 +457,7 @@ export default function PesachGame() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas.getContext('2d', { alpha: false })
     const g = gameRef.current
     if (!ctx || !g) return
 
@@ -528,7 +554,8 @@ export default function PesachGame() {
       if (g.phase !== 'search' || g.locked || g.fade < 1) return
       let best = -1
       let bd = 1.1
-      g.deal.forEach((s, i) => {
+      for (let i = 0; i < g.deal.length; i++) {
+        const s = g.deal[i]
         const dSpot = Math.hypot((x - s.x) / (s.w * 0.5 + 8), (y - s.y) / (s.h * 0.5 + 8))
         let d = dSpot
         if (g.states[i].opened && s.food) {
@@ -545,7 +572,7 @@ export default function PesachGame() {
           bd = d
           best = i
         }
-      })
+      }
       if (best < 0) return
       const s = g.deal[best]
       const st = g.states[best]
@@ -774,39 +801,46 @@ export default function PesachGame() {
     }
 
     const renderSpots = (roomIdx: number) => {
+      const deal = g.deal
+      const states = g.states
+      const imgs = imagesRef.current
       // Layer 1: all cover backs (plates, cavities, dusty patches)
-      g.deal.forEach((spot, i) => {
-        const st = g.states[i]
-        const coverSprite = imagesRef.current[`cover:${spot.kind}` as keyof typeof imagesRef.current]
+      for (let i = 0; i < deal.length; i++) {
+        const spot = deal[i]
+        const st = states[i]
+        const coverSprite = imgs[`cover:${spot.kind}` as keyof typeof imgs]
         ctx.save()
         ctx.translate(spot.x, spot.y)
         drawCoverBack(ctx, spot.kind, spot.w, spot.h, st.open.value, i + roomIdx, coverSprite)
         ctx.restore()
-      })
+      }
       // Layer 2: all covers (opened covers first so closed covers & revealed foods are never obscured)
-      for (const drawOpened of [true, false]) {
-        g.deal.forEach((spot, i) => {
-          const st = g.states[i]
+      for (let pass = 0; pass < 2; pass++) {
+        const drawOpened = pass === 0
+        for (let i = 0; i < deal.length; i++) {
+          const spot = deal[i]
+          const st = states[i]
           const isOpen = st.open.value > 0.05
-          if (isOpen !== drawOpened) return
+          if (isOpen !== drawOpened) continue
           const dir = spot.x >= 640 ? 1 : -1
-          const coverSprite = imagesRef.current[`cover:${spot.kind}` as keyof typeof imagesRef.current]
+          const coverSprite = imgs[`cover:${spot.kind}` as keyof typeof imgs]
           ctx.save()
           ctx.translate(spot.x, spot.y)
           drawCoverFront(ctx, spot.kind, spot.w, spot.h, st.open.value, i + roomIdx, dir, coverSprite)
           ctx.restore()
-        })
+        }
       }
       // Layer 3: all revealed foods sit cleanly above opened covers so nothing blocks tapping them
-      g.deal.forEach((spot, i) => {
-        if (g.sweep && g.sweep.spot === i) return
-        const st = g.states[i]
-        if (!spot.food || st.open.value <= 0.05) return
+      for (let i = 0; i < deal.length; i++) {
+        if (g.sweep && g.sweep.spot === i) continue
+        const spot = deal[i]
+        const st = states[i]
+        if (!spot.food || st.open.value <= 0.05) continue
         ctx.save()
         ctx.translate(spot.x, spot.y)
         drawSpotFood(spot, st, st.open.value, null)
         ctx.restore()
-      })
+      }
     }
 
     const render = (time: number) => {
@@ -851,19 +885,20 @@ export default function PesachGame() {
         }
       }
 
-      const light = { x: g.light.x.value, y: g.light.y.value }
+      const lx = g.light.x.value
+      const ly = g.light.y.value
 
       if (g.phase === 'search' || g.finFade < 1) {
         const dark = DARKNESS * (1 - (g.phase === 'finale' ? g.finFade : 0))
-        if (dark > 0.02) g.mask.render(ctx, vp, light.x, light.y, LIGHT_RADIUS, time, dark)
+        if (dark > 0.02) g.mask.render(ctx, vp, lx, ly, LIGHT_RADIUS, time, dark)
         if (g.phase === 'search' && !vp.reducedMotion) {
           ctx.save()
           ctx.globalCompositeOperation = 'lighter'
           for (const m of motes) {
             const ang = m.a + time * m.s
             const rr = LIGHT_RADIUS * 0.92 * m.r
-            const mx = light.x + Math.cos(ang) * rr + Math.sin(time * 0.7 + m.b * 9) * 8
-            const my = light.y + Math.sin(ang * 1.1) * rr * 0.8 - ((time * 6 * m.s + m.b * 40) % 24)
+            const mx = lx + Math.cos(ang) * rr + Math.sin(time * 0.7 + m.b * 9) * 8
+            const my = ly + Math.sin(ang * 1.1) * rr * 0.8 - ((time * 6 * m.s + m.b * 40) % 24)
             const a = (1 - m.r) * 0.55 + 0.08
             ctx.fillStyle = `rgba(255,232,170,${a.toFixed(3)})`
             ctx.beginPath()
@@ -884,8 +919,8 @@ export default function PesachGame() {
           const a = sw ? 1 : g.tool
           ctx.globalAlpha = a
           const touch = g.ptr.touch
-          const tx = sw ? light.x : g.ptr.x
-          const ty = sw ? light.y : g.ptr.y + (touch ? -54 : 0)
+          const tx = sw ? lx : g.ptr.x
+          const ty = sw ? ly : g.ptr.y + (touch ? -54 : 0)
           const candleSprite = imgs['tool:candle' as keyof typeof imgs]
           const featherSprite = imgs['tool:feather' as keyof typeof imgs]
 
@@ -973,18 +1008,35 @@ export default function PesachGame() {
     let time = 0
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
-      const dt = Math.min(0.05, (now - last) / 1000)
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
       time += dt
       update(dt)
       render(time)
     }
-    raf = requestAnimationFrame(frame)
+    const start = () => {
+      if (raf) return
+      last = performance.now()
+      raf = requestAnimationFrame(frame)
+    }
+    const stop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf)
+        raf = 0
+      }
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) stop()
+      else start()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    if (!document.hidden) start()
 
     return () => {
       mountedRef.current = false
       g.gen++
-      cancelAnimationFrame(raf)
+      stop()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       detach()
       canvas.removeEventListener('pointerleave', onLeave)
       stopChametz()
@@ -1000,8 +1052,7 @@ export default function PesachGame() {
       aria-label={`${Math.min(roomUI + 1, ROOMS.length)} / ${ROOMS.length}`}
       className="flex items-center gap-1.5 rounded-full px-3 py-2"
       style={{
-        background: pipTone === 'dark' ? 'rgba(12,9,22,0.5)' : 'rgba(255,246,226,0.6)',
-        backdropFilter: 'blur(4px)',
+        background: pipTone === 'dark' ? 'rgba(12,9,22,0.78)' : 'rgba(255,246,226,0.88)',
       }}
     >
       {ROOMS.map((r, i) => {

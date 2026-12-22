@@ -177,6 +177,12 @@ export function drawFestoonLights(
   }
 }
 
+const SUNBEAM_RAYS = [
+  [-0.18, 0.08, 760],
+  [0.05, 0.11, 880],
+  [0.24, 0.07, 720],
+] as const
+
 /** Gentle volumetric sunbeams streaming diagonally from a warm light source. */
 export function drawSunbeams(
   ctx: CanvasRenderingContext2D,
@@ -186,15 +192,11 @@ export function drawSunbeams(
   alpha = 0.09,
   color = '255, 234, 178',
 ): void {
+  if (alpha <= 0.002) return
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  const rays = [
-    [-0.18, 0.08, 760],
-    [0.05, 0.11, 880],
-    [0.24, 0.07, 720],
-  ] as const
-  for (let i = 0; i < rays.length; i++) {
-    const [angOff, spread, len] = rays[i]
+  for (let i = 0; i < SUNBEAM_RAYS.length; i++) {
+    const [angOff, spread, len] = SUNBEAM_RAYS[i]
     const pulse = 0.72 + 0.28 * Math.sin(time * 0.7 + i * 1.9)
     const baseAngle = Math.PI * 0.42 + angOff
     const tipX = originX + Math.cos(baseAngle) * len
@@ -220,6 +222,29 @@ export function drawSunbeams(
   ctx.restore()
 }
 
+let spotlightBrushCanvas: HTMLCanvasElement | null = null
+
+function getSpotlightBrush(): HTMLCanvasElement {
+  if (spotlightBrushCanvas) return spotlightBrushCanvas
+  const size = 256
+  const half = size * 0.5
+  const c = document.createElement('canvas')
+  c.width = size
+  c.height = size
+  const bctx = c.getContext('2d')
+  if (bctx) {
+    const grad = bctx.createRadialGradient(half, half, half * 0.1, half, half, half)
+    grad.addColorStop(0, 'rgba(0, 0, 0, 1)')
+    grad.addColorStop(0.46, 'rgba(0, 0, 0, 0.95)')
+    grad.addColorStop(0.74, 'rgba(0, 0, 0, 0.62)')
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    bctx.fillStyle = grad
+    bctx.fillRect(0, 0, size, size)
+  }
+  spotlightBrushCanvas = c
+  return c
+}
+
 export class SpotlightMask {
   private canvas: HTMLCanvasElement
   private ctx: CanvasRenderingContext2D | null
@@ -232,7 +257,7 @@ export class SpotlightMask {
   }
 
   private ensureSize(vp: ViewportState): void {
-    const maxDim = vp.isLowPower ? 520 : 680
+    const maxDim = vp.isLowPower ? 440 : 600
     const aspect = vp.cssW / Math.max(1, vp.cssH)
     let targetW = Math.round(vp.cssW * 0.5)
     let targetH = Math.round(vp.cssH * 0.5)
@@ -274,25 +299,15 @@ export class SpotlightMask {
     const my = ((worldY - worldBounds.minY) / worldBounds.height) * this.h
     const mr = ((radius * flicker) / worldBounds.width) * this.w
 
-    mctx.save()
     mctx.globalCompositeOperation = 'source-over'
     mctx.clearRect(0, 0, this.w, this.h)
     mctx.fillStyle = `rgba(7, 6, 15, ${darknessAlpha})`
     mctx.fillRect(0, 0, this.w, this.h)
 
     mctx.globalCompositeOperation = 'destination-out'
-    const grad = mctx.createRadialGradient(mx, my, mr * 0.1, mx, my, mr)
-    grad.addColorStop(0, 'rgba(0, 0, 0, 1)')
-    grad.addColorStop(0.46, 'rgba(0, 0, 0, 0.95)')
-    grad.addColorStop(0.74, 'rgba(0, 0, 0, 0.62)')
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
-    mctx.fillStyle = grad
-    mctx.beginPath()
-    mctx.arc(mx, my, mr, 0, Math.PI * 2)
-    mctx.fill()
-    mctx.restore()
+    mctx.drawImage(getSpotlightBrush(), mx - mr, my - mr, mr * 2, mr * 2)
+    mctx.globalCompositeOperation = 'source-over'
 
-    mainCtx.save()
     mainCtx.drawImage(
       this.canvas,
       worldBounds.minX,
@@ -300,7 +315,6 @@ export class SpotlightMask {
       worldBounds.width,
       worldBounds.height,
     )
-    mainCtx.restore()
 
     drawSpriteGlow(mainCtx, worldX, worldY, radius * 1.05 * flicker, 'amber', 0.2)
   }

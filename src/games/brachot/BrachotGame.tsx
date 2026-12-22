@@ -3,6 +3,7 @@ import { GameHud } from '../../components/GameHud'
 import {
   ParticlePool,
   isSoundMuted,
+  loadImage,
   mulberry32,
   setMuted,
   setupCanvas,
@@ -47,6 +48,7 @@ export default function BrachotGame() {
   const advanceTimerRef = useRef<number | null>(null)
   const shakeTimerRef = useRef<number | null>(null)
   const bounceTimerRef = useRef<number | null>(null)
+  const kickParticlesRef = useRef<() => void>(() => {})
 
   const currentFood = deck[deckIdx] ?? deck[0]
   const locked = celebratingId !== null
@@ -104,11 +106,12 @@ export default function BrachotGame() {
           alpha: 0.96,
         }
       })
+      kickParticlesRef.current()
     },
     [viewportRef],
   )
 
-  // Foreground sparkle & star particle overlay loop
+  // Foreground sparkle & star particle overlay loop (on-demand: stops when idle)
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -123,8 +126,8 @@ export default function BrachotGame() {
     let time = 0
 
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame)
-      const dt = Math.min(0.05, (now - last) / 1000)
+      raf = 0
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
       time += dt
 
@@ -136,19 +139,46 @@ export default function BrachotGame() {
       ctx.restore()
 
       const pool = particlesRef.current
-      if (pool) {
-        pool.update(dt)
-        pool.draw(ctx, time)
+      if (!pool) return
+      pool.update(dt)
+      pool.draw(ctx, time)
+      if (pool.activeCount === 0) {
+        // Canvas was just cleared and nothing was drawn; idle until the next burst.
+        raf = 0
+        return
       }
+      raf = requestAnimationFrame(frame)
     }
 
-    raf = requestAnimationFrame(frame)
+    const kick = () => {
+      if (raf) return
+      last = performance.now()
+      raf = requestAnimationFrame(frame)
+    }
+    kickParticlesRef.current = kick
+
     return () => {
+      kickParticlesRef.current = () => {}
       cancelAnimationFrame(raf)
+      raf = 0
       clearTimers()
       stopBrachotAudio()
     }
   }, [clearTimers, viewportRef])
+
+  // Preload background, plate, and the next 3 upcoming foods for zero-pop-in switching.
+  useEffect(() => {
+    const urls = new Set<string>([BRACHOT_BG_SRC, BRACHOT_PLATE_SRC])
+    if (deck.length > 0) {
+      for (let step = 1; step <= 3; step++) {
+        const upcoming = deck[(deckIdx + step) % deck.length]
+        if (upcoming) urls.add(upcoming.src)
+      }
+    }
+    for (const url of urls) {
+      void loadImage(url).catch(() => {})
+    }
+  }, [deck, deckIdx])
 
   const advanceToNextFood = useCallback(
     (foodJustPlayed: BrachotFood, currentIdx: number, deckLen: number) => {
@@ -170,6 +200,16 @@ export default function BrachotGame() {
     clearTimers()
     stopBrachotAudio()
     particlesRef.current?.clear()
+    const canvas = canvasRef.current
+    if (canvas) {
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.save()
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        ctx.restore()
+      }
+    }
     setDeck(dealBrachotDeck())
     setDeckIdx(0)
     setTurn((t) => t + 1)
@@ -267,11 +307,9 @@ export default function BrachotGame() {
       aria-label={`Score ${score}`}
       className="flex items-center gap-2 rounded-full px-4 py-1.5"
       style={{
-        background: 'rgba(255, 250, 238, 0.92)',
+        background: 'rgba(255, 250, 238, 0.94)',
         border: '1.5px solid rgba(255, 255, 255, 0.9)',
         boxShadow: '0 6px 18px rgba(32, 24, 16, 0.16)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
       }}
     >
       <span key={score} className={`flex items-center gap-1.5 ${score > 0 ? 'hud-badge-bump' : ''}`}>

@@ -14,11 +14,21 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
   const p = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image()
     img.decoding = 'async'
-    img.onload = () => {
+    const finish = () => {
       resolvedImages.set(src, img)
       resolve(img)
     }
-    img.onerror = (err) => reject(err)
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(finish, finish)
+      } else {
+        finish()
+      }
+    }
+    img.onerror = (err) => {
+      imageCache.delete(src)
+      reject(err)
+    }
     img.src = src
   })
   imageCache.set(src, p)
@@ -52,22 +62,60 @@ export function useImageMap<K extends string>(
   useEffect(() => {
     let alive = true
     const entries = Object.entries(sources) as [K, string][]
-    Promise.all(
-      entries.map(([k, url]) =>
-        loadImage(url).then((img) => [k, img] as const),
-      ),
-    )
-      .then((loaded) => {
-        if (!alive) return
-        const next: Partial<Record<K, HTMLImageElement>> = {}
-        for (const [k, img] of loaded) next[k] = img
-        setState({ images: next, ready: true })
-      })
-      .catch(() => {
-        // Partial failures shouldn't freeze the scene.
-      })
+    const loadedMap: Partial<Record<K, HTMLImageElement>> = {}
+    let remaining = entries.length
+    let flushRaf = 0
+
+    for (const [k, url] of entries) {
+      const hit = resolvedImages.get(url)
+      if (hit) {
+        loadedMap[k] = hit
+        remaining--
+      }
+    }
+
+    if (remaining === 0) {
+      setState((prev) => (prev.ready ? prev : { images: { ...loadedMap }, ready: true }))
+      return
+    }
+
+    const scheduleFlush = (done: boolean) => {
+      if (!alive) return
+      if (done) {
+        if (flushRaf) {
+          cancelAnimationFrame(flushRaf)
+          flushRaf = 0
+        }
+        setState({ images: { ...loadedMap }, ready: true })
+        return
+      }
+      if (!flushRaf) {
+        flushRaf = requestAnimationFrame(() => {
+          flushRaf = 0
+          if (alive) setState({ images: { ...loadedMap }, ready: remaining <= 0 })
+        })
+      }
+    }
+
+    for (const [k, url] of entries) {
+      if (loadedMap[k]) continue
+      loadImage(url)
+        .then((img) => {
+          if (!alive) return
+          loadedMap[k] = img
+          remaining--
+          scheduleFlush(remaining <= 0)
+        })
+        .catch(() => {
+          if (!alive) return
+          remaining--
+          if (remaining <= 0) scheduleFlush(true)
+        })
+    }
+
     return () => {
       alive = false
+      if (flushRaf) cancelAnimationFrame(flushRaf)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keySig])
@@ -90,6 +138,11 @@ interface EdgePalette {
   botDeep: string
   leftAvg: string
   rightAvg: string
+  topGradCtx?: CanvasRenderingContext2D
+  topHGrad?: CanvasGradient
+  botHGrad?: CanvasGradient
+  seamTopGrad?: CanvasGradient
+  seamBotGrad?: CanvasGradient
 }
 
 const edgePaletteCache = new WeakMap<HTMLImageElement, EdgePalette>()
@@ -222,10 +275,34 @@ export function drawBackdrop(
   }
 
   // Extend vertical margins (e.g. portrait phones) with smooth horizontal-to-vertical washes (no 1px stretching).
+  if (bounds.minY < 0 || bounds.maxY > WORLD_H) {
+    if (pal.topGradCtx !== ctx) {
+      const topH = ctx.createLinearGradient(0, 0, WORLD_W, 0)
+      const topDenom = pal.topStops.length - 1
+      for (let i = 0; i < pal.topStops.length; i++) topH.addColorStop(i / topDenom, pal.topStops[i])
+
+      const botH = ctx.createLinearGradient(0, 0, WORLD_W, 0)
+      const botDenom = pal.botStops.length - 1
+      for (let i = 0; i < pal.botStops.length; i++) botH.addColorStop(i / botDenom, pal.botStops[i])
+
+      const seamTop = ctx.createLinearGradient(0, 0, 0, 26)
+      seamTop.addColorStop(0, pal.topStops[2])
+      seamTop.addColorStop(1, 'rgba(0,0,0,0)')
+
+      const seamBot = ctx.createLinearGradient(0, WORLD_H - 26, 0, WORLD_H)
+      seamBot.addColorStop(0, 'rgba(0,0,0,0)')
+      seamBot.addColorStop(1, pal.botStops[2])
+
+      pal.topGradCtx = ctx
+      pal.topHGrad = topH
+      pal.botHGrad = botH
+      pal.seamTopGrad = seamTop
+      pal.seamBotGrad = seamBot
+    }
+  }
+
   if (bounds.minY < 0) {
-    const hGrad = ctx.createLinearGradient(0, 0, WORLD_W, 0)
-    pal.topStops.forEach((c, idx) => hGrad.addColorStop(idx / (pal.topStops.length - 1), c))
-    ctx.fillStyle = hGrad
+    ctx.fillStyle = pal.topHGrad!
     ctx.fillRect(bounds.minX - 2, bounds.minY - 2, bounds.width + 4, -bounds.minY + 10)
 
     const depth = ctx.createLinearGradient(0, bounds.minY, 0, 12)
@@ -236,9 +313,7 @@ export function drawBackdrop(
   }
 
   if (bounds.maxY > WORLD_H) {
-    const hGrad = ctx.createLinearGradient(0, 0, WORLD_W, 0)
-    pal.botStops.forEach((c, idx) => hGrad.addColorStop(idx / (pal.botStops.length - 1), c))
-    ctx.fillStyle = hGrad
+    ctx.fillStyle = pal.botHGrad!
     ctx.fillRect(bounds.minX - 2, WORLD_H - 10, bounds.width + 4, bounds.maxY - WORLD_H + 12)
 
     const depth = ctx.createLinearGradient(0, WORLD_H - 12, 0, bounds.maxY)
@@ -252,23 +327,17 @@ export function drawBackdrop(
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, WORLD_W, WORLD_H)
 
   // Softly blend top/bottom painting seams so vertical extensions read as continuous painted edges.
-  if (bounds.minY < 0) {
-    const seamTop = ctx.createLinearGradient(0, 0, 0, 26)
-    seamTop.addColorStop(0, pal.topStops[2])
-    seamTop.addColorStop(1, 'rgba(0,0,0,0)')
+  if (bounds.minY < 0 && pal.seamTopGrad) {
     ctx.save()
     ctx.globalAlpha *= 0.45
-    ctx.fillStyle = seamTop
+    ctx.fillStyle = pal.seamTopGrad
     ctx.fillRect(0, -2, WORLD_W, 28)
     ctx.restore()
   }
-  if (bounds.maxY > WORLD_H) {
-    const seamBot = ctx.createLinearGradient(0, WORLD_H - 26, 0, WORLD_H)
-    seamBot.addColorStop(0, 'rgba(0,0,0,0)')
-    seamBot.addColorStop(1, pal.botStops[2])
+  if (bounds.maxY > WORLD_H && pal.seamBotGrad) {
     ctx.save()
     ctx.globalAlpha *= 0.45
-    ctx.fillStyle = seamBot
+    ctx.fillStyle = pal.seamBotGrad
     ctx.fillRect(0, WORLD_H - 26, WORLD_W, 28)
     ctx.restore()
   }

@@ -690,15 +690,17 @@ export default function HanukkahGame() {
   }, [getCachedRect, viewportRef])
 
   useEffect(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d', { alpha: false })
+    if (!canvas || !ctx) return
     let raf = 0
     let last = performance.now()
 
     const frame = (now: number) => {
+      if (document.hidden) return
       raf = requestAnimationFrame(frame)
-      const canvas = canvasRef.current
-      const ctx = canvas?.getContext('2d')
       const g = stateRef.current
-      if (!canvas || !ctx || !g) return
+      if (!g) return
 
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000))
       last = now
@@ -822,7 +824,21 @@ export default function HanukkahGame() {
       }
 
       if (g.bursts.length > 0) {
-        g.bursts = g.bursts.filter((b) => g.time - b.t0 < BURST_LIFE)
+        let expired = false
+        for (let i = 0; i < g.bursts.length; i++) {
+          if (g.time - g.bursts[i].t0 >= BURST_LIFE) {
+            expired = true
+            break
+          }
+        }
+        if (expired) {
+          let write = 0
+          for (let i = 0; i < g.bursts.length; i++) {
+            const b = g.bursts[i]
+            if (g.time - b.t0 < BURST_LIFE) g.bursts[write++] = b
+          }
+          g.bursts.length = write
+        }
       }
 
       // --- draw ---
@@ -887,8 +903,19 @@ export default function HanukkahGame() {
       }
     }
 
-    raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
+    const onVisibility = () => {
+      cancelAnimationFrame(raf)
+      if (document.hidden) return
+      last = performance.now()
+      raf = requestAnimationFrame(frame)
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    if (!document.hidden) raf = requestAnimationFrame(frame)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      cancelAnimationFrame(raf)
+    }
   }, [viewportRef])
 
   return (
