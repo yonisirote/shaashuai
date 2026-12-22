@@ -254,20 +254,27 @@ export function drawFeedbackBurst(
     ctx.lineTo(-11, 11)
     ctx.stroke()
   } else {
-    roundRectPath(ctx, -5, -20, 8, 22, 4)
-    ctx.fill()
-    roundRectPath(ctx, -12, -4, 24, 18, 7)
-    ctx.fill()
-    roundRectPath(ctx, -16, 1, 8, 12, 4)
-    ctx.fill()
-    ctx.strokeStyle = palette.fillBottom
-    ctx.lineWidth = 1.8
+    // Friendly "not here" nudge: a rounded exclamation mark with tiny sparkles.
+    ctx.lineWidth = 6.5
     ctx.beginPath()
-    ctx.moveTo(3, -3)
-    ctx.lineTo(3, 4)
-    ctx.moveTo(8, -2)
-    ctx.lineTo(8, 4)
+    ctx.moveTo(0, -16)
+    ctx.lineTo(0, 4)
     ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(0, 14, 3.6, 0, Math.PI * 2)
+    ctx.fill()
+
+    if (progress < 0.7) {
+      ctx.lineWidth = 2.6
+      for (const a of [-2.35, -0.8]) {
+        const r1 = 39 + progress * 10
+        const r2 = r1 + 8
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1)
+        ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2)
+        ctx.stroke()
+      }
+    }
   }
 
   ctx.restore()
