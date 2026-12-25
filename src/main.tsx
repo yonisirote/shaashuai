@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   stopAmbience,
   stopChametz,
+  stopHavdalahSounds,
   stopHanukkahMusic,
   stopShabbatSounds,
   warmAudio,
@@ -10,6 +11,7 @@ import {
 import { stopBrachotAudio } from './games/brachot/audio'
 import BrachotGame from './games/brachot/BrachotGame'
 import HanukkahGame from './games/hanukkah/HanukkahGame'
+import HavdalahGame from './games/havdalah/HavdalahGame'
 import PesachGame from './games/pesach/PesachGame'
 import ShabbatGame from './games/shabbat/ShabbatGame'
 import SukkahGame from './games/sukkah/SukkahGame'
@@ -24,6 +26,7 @@ function stopAllGameAudio() {
   stopChametz()
   stopHanukkahMusic()
   stopShabbatSounds()
+  stopHavdalahSounds()
   stopBrachotAudio()
 }
 
@@ -43,6 +46,7 @@ function Root() {
   else if (route === '/pesach') page = <PesachGame />
   else if (route === '/shabbat') page = <ShabbatGame />
   else if (route === '/brachot') page = <BrachotGame />
+  else if (route === '/havdalah') page = <HavdalahGame />
 
   return page
 }

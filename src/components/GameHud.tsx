@@ -3,6 +3,7 @@ import {
   sfx,
   stopAmbience,
   stopChametz,
+  stopHavdalahSounds,
   stopHanukkahMusic,
   stopShabbatSounds,
   unlockAudio,
@@ -39,6 +40,7 @@ export function GameHud({
     stopAmbience()
     stopChametz()
     stopShabbatSounds()
+    stopHavdalahSounds()
     stopHanukkahMusic()
     stopBrachotAudio()
     navigate('/')

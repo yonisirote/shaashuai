@@ -20,6 +20,9 @@ let chametzFallback: number | null = null
 
 const shabbatSources = new Set<AudioScheduledSourceNode>()
 const hanukkahSources = new Set<AudioScheduledSourceNode>()
+const havdalahSources = new Set<AudioScheduledSourceNode>()
+
+type SoundChannel = 'shabbat' | 'hanukkah' | 'ambience' | 'havdalah'
 
 const HANUKKAH_BGM_VOLUME = 0.24
 const HANUKKAH_BGM_FADE_IN_S = 1.2
@@ -203,10 +206,7 @@ export function playAudioBuffer(
   }
 }
 
-function trackSource(
-  source: AudioScheduledSourceNode,
-  channel?: 'shabbat' | 'hanukkah' | 'ambience',
-): void {
+function trackSource(source: AudioScheduledSourceNode, channel?: SoundChannel): void {
   const set =
     channel === 'shabbat'
       ? shabbatSources
@@ -214,7 +214,9 @@ function trackSource(
         ? hanukkahSources
         : channel === 'ambience'
           ? ambienceSources
-          : null
+          : channel === 'havdalah'
+            ? havdalahSources
+            : null
   if (!set) return
   set.add(source)
   source.addEventListener('ended', () => set.delete(source), { once: true })
@@ -233,6 +235,10 @@ function stopChannel(set: Set<AudioScheduledSourceNode>): void {
 
 export function stopShabbatSounds(): void {
   stopChannel(shabbatSources)
+}
+
+export function stopHavdalahSounds(): void {
+  stopChannel(havdalahSources)
 }
 
 function stopFadingHanukkahBgm(): void {
@@ -478,6 +484,7 @@ export function setMuted(next: boolean): void {
     stopChametz()
     stopShabbatSounds()
     stopHanukkahMusic()
+    stopHavdalahSounds()
     stopAmbience()
     activeAmbience = savedAmbience
     hanukkahBgmWanted = savedHanukkahBgm
@@ -501,7 +508,7 @@ interface ToneOpts {
   vol?: number
   slideTo?: number
   attack?: number
-  channel?: 'shabbat' | 'hanukkah' | 'ambience'
+  channel?: SoundChannel
 }
 
 function spawnToneTo(c: AudioContext, dest: AudioNode, opts: ToneOpts): void {
@@ -555,7 +562,7 @@ interface NoiseOpts {
   vol?: number
   freq?: number
   q?: number
-  channel?: 'shabbat' | 'hanukkah' | 'ambience'
+  channel?: SoundChannel
 }
 
 function spawnNoiseTo(c: AudioContext, dest: AudioNode, opts: NoiseOpts): void {
@@ -600,7 +607,7 @@ function marimba(
   at: number,
   dur = 0.28,
   vol = 0.13,
-  channel?: 'shabbat' | 'hanukkah',
+  channel?: SoundChannel,
 ): void {
   tone({ freq, at, dur, type: 'sine', vol, channel })
   tone({ freq: freq * 2, at, dur: dur * 0.38, type: 'triangle', vol: vol * 0.24, channel })
@@ -907,5 +914,259 @@ export const sfx = {
 
   brachaPop() {
     tone({ freq: 440, at: 0, dur: 0.1, type: 'sine', vol: 0.06, slideTo: 660 })
+  },
+
+  starChime(index: number) {
+    const notes = [783.99, 987.77, 1174.66]
+    const i = Math.max(0, Math.min(notes.length - 1, Math.round(index)))
+    const freq = notes[i]
+    tone({ freq, at: 0, dur: 1.05, type: 'sine', vol: 0.115, attack: 0.008, channel: 'havdalah' })
+    tone({ freq: freq * 2, at: 0.015, dur: 0.6, type: 'sine', vol: 0.045, attack: 0.006, channel: 'havdalah' })
+    tone({ freq: freq * 3, at: 0.03, dur: 0.34, type: 'sine', vol: 0.018, attack: 0.004, channel: 'havdalah' })
+    tone({
+      freq: freq * 0.5,
+      at: 0,
+      dur: 0.55,
+      type: 'triangle',
+      vol: 0.028,
+      attack: 0.015,
+      channel: 'havdalah',
+    })
+  },
+
+  winePourTick(progress: number) {
+    const p = Math.max(0, Math.min(1, progress))
+    const base = 230 + p * 330
+    tone({
+      freq: base,
+      at: 0,
+      dur: 0.13,
+      type: 'sine',
+      vol: 0.075,
+      slideTo: base * 1.65,
+      attack: 0.012,
+      channel: 'havdalah',
+    })
+    tone({
+      freq: base * 1.5,
+      at: 0.055,
+      dur: 0.09,
+      type: 'sine',
+      vol: 0.035,
+      slideTo: base * 2,
+      attack: 0.01,
+      channel: 'havdalah',
+    })
+    noise({
+      freq: 900 + p * 600,
+      at: 0,
+      dur: 0.08,
+      vol: 0.016,
+      q: 1.4,
+      channel: 'havdalah',
+    })
+  },
+
+  cupOverflow() {
+    ;[523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((freq, i) => {
+      marimba(freq, i * 0.075, 0.5, 0.1, 'havdalah')
+    })
+    tone({ freq: 196, at: 0.06, dur: 0.9, type: 'sine', vol: 0.045, attack: 0.03, channel: 'havdalah' })
+  },
+
+  besamimSniff() {
+    noise({ freq: 2600, at: 0, dur: 0.28, vol: 0.055, q: 0.55, attack: 0.07, channel: 'havdalah' })
+    noise({ freq: 3450, at: 0.06, dur: 0.22, vol: 0.034, q: 0.7, attack: 0.05, channel: 'havdalah' })
+    ;[880, 1174.66, 1318.51].forEach((freq, i) => {
+      marimba(freq, 0.04 + i * 0.075, 0.4, 0.07, 'havdalah')
+    })
+    tone({ freq: 659.25, at: 0.02, dur: 0.45, type: 'sine', vol: 0.04, attack: 0.03, channel: 'havdalah' })
+  },
+
+  candleInspect() {
+    ;[261.63, 329.63, 392, 523.25].forEach((freq, i) => {
+      tone({
+        freq,
+        at: i * 0.05,
+        dur: 1.05,
+        type: 'triangle',
+        vol: 0.05,
+        attack: 0.08,
+        channel: 'havdalah',
+      })
+    })
+    tone({ freq: 783.99, at: 0.2, dur: 0.8, type: 'sine', vol: 0.03, attack: 0.1, channel: 'havdalah' })
+  },
+
+  candleExtinguish() {
+    noise({ freq: 2900, at: 0, dur: 0.55, vol: 0.075, q: 0.55, attack: 0.015, channel: 'havdalah' })
+    noise({ freq: 1800, at: 0.05, dur: 0.45, vol: 0.05, q: 0.7, attack: 0.03, channel: 'havdalah' })
+    noise({ freq: 4300, at: 0.02, dur: 0.28, vol: 0.028, q: 0.9, channel: 'havdalah' })
+    tone({
+      freq: 220,
+      at: 0,
+      dur: 0.22,
+      type: 'sine',
+      vol: 0.03,
+      slideTo: 150,
+      channel: 'havdalah',
+    })
+    marimba(587.33, 0.42, 0.55, 0.075, 'havdalah')
+    marimba(440, 0.54, 0.6, 0.065, 'havdalah')
+    tone({ freq: 293.66, at: 0.62, dur: 1, type: 'sine', vol: 0.045, attack: 0.04, channel: 'havdalah' })
+  },
+
+  stinkyBoing() {
+    ;[0, 1, 2, 3].forEach((i) => {
+      const freq = 360 - i * 55
+      tone({
+        freq,
+        at: i * 0.06,
+        dur: 0.14,
+        type: 'sine',
+        vol: 0.06 - i * 0.005,
+        slideTo: Math.max(90, freq - 110),
+        attack: 0.012,
+        channel: 'havdalah',
+      })
+      tone({
+        freq: freq * 0.5,
+        at: i * 0.06,
+        dur: 0.1,
+        type: 'triangle',
+        vol: 0.022,
+        slideTo: Math.max(70, freq * 0.5 - 50),
+        channel: 'havdalah',
+      })
+    })
+  },
+
+  flashlightClick() {
+    noise({ freq: 3600, at: 0, dur: 0.028, vol: 0.11, q: 2.2, channel: 'havdalah' })
+    tone({
+      freq: 1350,
+      at: 0,
+      dur: 0.035,
+      type: 'triangle',
+      vol: 0.06,
+      slideTo: 700,
+      attack: 0.002,
+      channel: 'havdalah',
+    })
+    noise({ freq: 2300, at: 0.07, dur: 0.024, vol: 0.06, q: 2.4, channel: 'havdalah' })
+  },
+
+  eliyahuHaNavi() {
+    stopChannel(havdalahSources)
+    const beat = 0.35
+    const D3 = 146.83
+    const A2 = 110
+    const G2 = 98
+    const Bb2 = 116.54
+    const A3 = 220
+    const D4 = 293.66
+    const E4 = 329.63
+    const F4 = 349.23
+    const G4 = 392
+    const A4 = 440
+    const Bb4 = 466.16
+    const C5 = 523.25
+    const CSharp4 = 277.18
+    const CSharp5 = 554.37
+    const D5 = 587.33
+    const E3 = 164.81
+    const F3 = 174.61
+    const Bb3 = 233.08
+    const D5_ = D5
+
+    // A warm 3/4 refrain in D minor: Eliyahu HaNavi, 12 bars (~12.6s).
+    const melody: [number, number, number][] = [
+      [A4, 0, 1], [A4, 1, 0.5], [Bb4, 1.5, 0.5], [A4, 2, 1],
+      [G4, 3, 1], [F4, 4, 1], [E4, 5, 1],
+      [D4, 6, 1], [E4, 7, 0.5], [F4, 7.5, 0.5], [G4, 8, 1],
+      [A4, 9, 1.5], [G4, 10.5, 0.5], [F4, 11, 1],
+      [Bb4, 12, 1], [A4, 13, 0.5], [G4, 13.5, 0.5], [A4, 14, 1],
+      [G4, 15, 1], [F4, 16, 0.5], [E4, 16.5, 0.5], [F4, 17, 1],
+      [E4, 18, 1], [CSharp5, 19, 1], [A4, 20, 1],
+      [D5_, 21, 1.5], [A4, 22.5, 0.5], [F4, 23, 1],
+      [Bb4, 24, 1], [D5_, 25, 1], [C5, 26, 1],
+      [Bb4, 27, 1], [A4, 28, 0.5], [G4, 28.5, 0.5], [A4, 29, 1],
+      [G4, 30, 1], [F4, 31, 0.5], [E4, 31.5, 0.5], [CSharp4, 32, 1],
+      [D4, 33, 3],
+    ]
+
+    melody.forEach(([freq, b, d], i) => {
+      const at = b * beat
+      const dur = Math.max(0.16, d * beat * 0.92)
+      tone({ freq, at, dur, type: 'triangle', vol: 0.095, attack: 0.018, channel: 'havdalah' })
+      tone({ freq, at: at + 0.006, dur: dur * 0.62, type: 'sine', vol: 0.026, channel: 'havdalah' })
+      if (i % 3 === 0) {
+        marimba(freq * 0.5, at, 0.36, 0.028, 'havdalah')
+      }
+    })
+
+    // Gentle counter-line a third/fifth below in the second half.
+    const harmony: [number, number, number][] = [
+      [F4, 21, 1.4], [F4, 24, 1], [F4, 27, 1], [D4, 30, 1], [E4, 31, 1], [A3, 33, 2.6],
+    ]
+    harmony.forEach(([freq, b, d]) => {
+      tone({
+        freq,
+        at: b * beat,
+        dur: d * beat * 0.95,
+        type: 'sine',
+        vol: 0.036,
+        attack: 0.04,
+        channel: 'havdalah',
+      })
+    })
+
+    const chords: Array<[number, number, number[]]> = [
+      [0, D3, [A3, D4]],
+      [3, D3, [A3, F4]],
+      [6, D3, [A3, F4]],
+      [9, D3, [A3, F4]],
+      [12, G2, [D3, Bb3]],
+      [15, G2, [D3, Bb3]],
+      [18, A2, [E3, CSharp4]],
+      [21, D3, [A3, F4]],
+      [24, Bb2, [F3, D4]],
+      [27, G2, [D3, Bb3]],
+      [30, A2, [E3, CSharp4]],
+      [33, D3, [A3, D4, F4]],
+    ]
+    chords.forEach(([b, bass, tones], idx) => {
+      const at = b * beat
+      const beats = idx === chords.length - 1 ? 3.2 : 3
+      const dur = beats * beat * 0.98
+      tone({ freq: bass, at, dur, type: 'sine', vol: 0.052, attack: 0.04, channel: 'havdalah' })
+      tone({
+        freq: bass * 2,
+        at: at + 0.025,
+        dur: dur * 0.85,
+        type: 'triangle',
+        vol: 0.026,
+        attack: 0.05,
+        channel: 'havdalah',
+      })
+      tones.forEach((freq, j) => {
+        tone({
+          freq,
+          at: at + 0.03 + j * 0.015,
+          dur: dur * 0.88,
+          type: 'sine',
+          vol: 0.024,
+          attack: 0.06,
+          channel: 'havdalah',
+        })
+      })
+      // Soft lilting off-beat pulse.
+      marimba(tones[tones.length - 1], at + beat, 0.32, 0.022, 'havdalah')
+      marimba(tones[0], at + beat * 2, 0.3, 0.02, 'havdalah')
+    })
+
+    // Final high shimmer to close the melody warmly.
+    tone({ freq: 1174.66, at: 33 * beat + beat * 0.5, dur: 1.3, type: 'sine', vol: 0.03, attack: 0.02, channel: 'havdalah' })
+    tone({ freq: 1760, at: 33 * beat + beat * 0.75, dur: 0.9, type: 'sine', vol: 0.014, attack: 0.02, channel: 'havdalah' })
   },
 }

@@ -17,6 +17,11 @@ import sukkahPalm from '../assets/art/sukkah/palm.webp'
 import sukkahWallWood from '../assets/art/sukkah/wall-wood-panels.webp'
 import hanukkahNight from '../assets/art/hanukkah-room-night.webp'
 import hanukkahMenorah from '../assets/art/hanukkah/menorah.webp'
+import havdalahNight from '../assets/art/havdalah-night.webp'
+import havdalahTray from '../assets/art/havdalah/silver-tray.webp'
+import havdalahCup from '../assets/art/havdalah/kiddush-cup.webp'
+import havdalahSpice from '../assets/art/havdalah/spice-tower.webp'
+import havdalahCandle from '../assets/art/havdalah/braided-candle.webp'
 import pesachLiving from '../assets/art/pesach/room-01-living.webp'
 import pesachBread from '../assets/art/pesach/food-bread.webp'
 import pesachMatzah from '../assets/art/pesach/food-matzah.webp'
@@ -27,6 +32,27 @@ import brachotApple from '../assets/art/pesach/food-apple.webp'
 import brachotCarrot from '../assets/art/pesach/food-carrot.webp'
 import brachotWater from '../assets/art/brachot/food-water.webp'
 import brachotGrapeJuice from '../assets/art/brachot/food-grapejuice.webp'
+import {
+  drawCandleWithFlames,
+  drawCupWithLiquid,
+  drawFourPointStar,
+  drawGoldenHalo,
+  drawLanternGlow,
+  drawTray,
+  drawWinePuddle,
+} from '../games/havdalah/art'
+import {
+  CANDLE_SLOT_POS,
+  CANDLE_DRAW_H,
+  CUP_ON_TRAY,
+  CUP_DRAW_H,
+  CUP_PUDDLE,
+  ITEMS,
+  LANTERNS,
+  SLOTS,
+  STAR_POSITIONS,
+  TRAY_CENTER,
+} from '../games/havdalah/layout'
 import {
   ART_SOURCES as SHABBAT_SOURCES,
   ShabbatRenderer,
@@ -44,7 +70,7 @@ import {
 export const PREVIEW_W = 640
 export const PREVIEW_H = 360
 
-export type PreviewKind = 'sukkah' | 'hanukkah' | 'pesach' | 'shabbat' | 'brachot'
+export type PreviewKind = 'sukkah' | 'hanukkah' | 'pesach' | 'shabbat' | 'brachot' | 'havdalah'
 export type PreviewImages = Partial<Record<string, HTMLImageElement>>
 
 export interface PreviewState {
@@ -68,6 +94,13 @@ const PREVIEW_SOURCES: Record<PreviewKind, Record<string, string>> = {
     carrot: brachotCarrot,
     water: brachotWater,
     grapejuice: brachotGrapeJuice,
+  },
+  havdalah: {
+    bg: havdalahNight,
+    tray: havdalahTray,
+    cup: havdalahCup,
+    spice: havdalahSpice,
+    candle: havdalahCandle,
   },
 }
 
@@ -526,6 +559,66 @@ export function drawBrachotPreview(
   st.particles.draw(ctx, time)
 }
 
+/* ----------------------------------------------------------------- Havdalah */
+
+export function drawHavdalahPreview(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  imgs: PreviewImages,
+  st: PreviewState,
+): void {
+  if (imgs.bg) ctx.drawImage(imgs.bg, 0, 0, PREVIEW_W, PREVIEW_H)
+  else fillFallback(ctx, '#232a58', '#0d1228')
+
+  ctx.save()
+  ctx.scale(0.5, 0.5)
+
+  // Final night sky: golden stars + a soft star wash.
+  for (let i = 0; i < 3; i++) {
+    const p = STAR_POSITIONS[i]
+    drawSpriteGlow(ctx, p.x, p.y, 44, 'gold', 0.3)
+    ctx.fillStyle = '#ffe27a'
+    drawFourPointStar(ctx, p.x, p.y, 15, 3.6)
+    ctx.fill()
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = 90 + st.rnd() * 1100
+    const y = 34 + st.rnd() * 212
+    drawFourPointStar(ctx, x, y, 1.8 + st.rnd() * 2.2, 0.6)
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255,243,194,0.85)' : 'rgba(223,232,255,0.7)'
+    ctx.fill()
+  }
+
+  // Wrought-iron terrace lanterns glowing warm.
+  for (const l of LANTERNS) drawLanternGlow(ctx, l.x, l.y, time, 1)
+
+  // Silver tray, brimming ruby cup, besamim tower & blazing braided candle.
+  drawGoldenHalo(ctx, TRAY_CENTER.x, TRAY_CENTER.y - 8, 318, 112, time, { alpha: 0.45 })
+  drawTray(ctx, imgs.tray)
+  drawWinePuddle(ctx, CUP_PUDDLE.x, CUP_PUDDLE.y, 1, time)
+  drawCupWithLiquid(ctx, imgs.cup, CUP_ON_TRAY.x, CUP_ON_TRAY.y, CUP_DRAW_H, { liquid: 1 })
+  if (imgs.spice) {
+    drawSprite(ctx, imgs.spice, SLOTS.spices.x, SLOTS.spices.y, {
+      h: ITEMS['spice-tower'].trayH,
+      shadowAlpha: 0.24,
+    })
+  }
+  drawCandleWithFlames(ctx, imgs.candle, CANDLE_SLOT_POS.x, CANDLE_SLOT_POS.y, 0, time, 1, CANDLE_DRAW_H)
+
+  // Warm fireflies drifting over the terrace.
+  for (let i = 0; i < 14; i++) {
+    const x = 220 + st.rnd() * 860
+    const y = 420 + st.rnd() * 220
+    const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(time * 2.3 + i * 1.7))
+    drawSpriteGlow(ctx, x, y, 12 + tw * 10, 'gold', 0.4 * tw)
+    ctx.fillStyle = `rgba(255,248,206,${0.7 * tw})`
+    ctx.beginPath()
+    ctx.arc(x, y, 2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
 /* ----------------------------------------------------------------- Runtime */
 
 const DRAWERS: Record<
@@ -537,6 +630,7 @@ const DRAWERS: Record<
   pesach: drawPesachPreview,
   shabbat: drawShabbatPreview,
   brachot: drawBrachotPreview,
+  havdalah: drawHavdalahPreview,
 }
 
 async function loadPreviewImages(kind: PreviewKind): Promise<PreviewImages> {
