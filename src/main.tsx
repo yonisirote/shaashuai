@@ -5,6 +5,7 @@ import {
   stopChametz,
   stopHavdalahSounds,
   stopHanukkahMusic,
+  stopRegalimSounds,
   stopShabbatSounds,
   warmAudio,
 } from './engine'
@@ -13,6 +14,7 @@ import BrachotGame from './games/brachot/BrachotGame'
 import HanukkahGame from './games/hanukkah/HanukkahGame'
 import HavdalahGame from './games/havdalah/HavdalahGame'
 import PesachGame from './games/pesach/PesachGame'
+import RegalimGame from './games/regalim/RegalimGame'
 import ShabbatGame from './games/shabbat/ShabbatGame'
 import SukkahGame from './games/sukkah/SukkahGame'
 import Home from './hub/Home'
@@ -27,6 +29,7 @@ function stopAllGameAudio() {
   stopHanukkahMusic()
   stopShabbatSounds()
   stopHavdalahSounds()
+  stopRegalimSounds()
   stopBrachotAudio()
 }
 
@@ -47,6 +50,7 @@ function Root() {
   else if (route === '/shabbat') page = <ShabbatGame />
   else if (route === '/brachot') page = <BrachotGame />
   else if (route === '/havdalah') page = <HavdalahGame />
+  else if (route === '/regalim') page = <RegalimGame />
 
   return page
 }

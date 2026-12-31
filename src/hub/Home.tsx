@@ -6,6 +6,7 @@ import {
   stopChametz,
   stopHavdalahSounds,
   stopHanukkahMusic,
+  stopRegalimSounds,
   stopShabbatSounds,
   unlockAudio,
 } from '../engine'
@@ -28,6 +29,7 @@ const GAME_CARDS: readonly GameCardSpec[] = [
   { route: '/shabbat', kind: 'shabbat', title: 'Run to Shul', accent: 'bg-orange-500' },
   { route: '/brachot', kind: 'brachot', title: 'Match the Bracha', accent: 'bg-violet-500' },
   { route: '/havdalah', kind: 'havdalah', title: 'Make Havdalah', accent: 'bg-indigo-500' },
+  { route: '/regalim', kind: 'regalim', title: 'Road to Jerusalem', accent: 'bg-sky-500' },
 ]
 
 function SunCrest({ reducedMotion }: { reducedMotion: boolean }) {
@@ -176,6 +178,7 @@ export function Home() {
     stopChametz()
     stopShabbatSounds()
     stopHavdalahSounds()
+    stopRegalimSounds()
     stopHanukkahMusic()
     stopBrachotAudio()
   }, [])

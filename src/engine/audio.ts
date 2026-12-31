@@ -21,8 +21,9 @@ let chametzFallback: number | null = null
 const shabbatSources = new Set<AudioScheduledSourceNode>()
 const hanukkahSources = new Set<AudioScheduledSourceNode>()
 const havdalahSources = new Set<AudioScheduledSourceNode>()
+const regalimSources = new Set<AudioScheduledSourceNode>()
 
-type SoundChannel = 'shabbat' | 'hanukkah' | 'ambience' | 'havdalah'
+type SoundChannel = 'shabbat' | 'hanukkah' | 'ambience' | 'havdalah' | 'regalim'
 
 const HANUKKAH_BGM_VOLUME = 0.24
 const HANUKKAH_BGM_FADE_IN_S = 1.2
@@ -216,7 +217,9 @@ function trackSource(source: AudioScheduledSourceNode, channel?: SoundChannel): 
           ? ambienceSources
           : channel === 'havdalah'
             ? havdalahSources
-            : null
+            : channel === 'regalim'
+              ? regalimSources
+              : null
   if (!set) return
   set.add(source)
   source.addEventListener('ended', () => set.delete(source), { once: true })
@@ -239,6 +242,10 @@ export function stopShabbatSounds(): void {
 
 export function stopHavdalahSounds(): void {
   stopChannel(havdalahSources)
+}
+
+export function stopRegalimSounds(): void {
+  stopChannel(regalimSources)
 }
 
 function stopFadingHanukkahBgm(): void {
@@ -485,6 +492,7 @@ export function setMuted(next: boolean): void {
     stopShabbatSounds()
     stopHanukkahMusic()
     stopHavdalahSounds()
+    stopRegalimSounds()
     stopAmbience()
     activeAmbience = savedAmbience
     hanukkahBgmWanted = savedHanukkahBgm
@@ -1168,5 +1176,124 @@ export const sfx = {
     // Final high shimmer to close the melody warmly.
     tone({ freq: 1174.66, at: 33 * beat + beat * 0.5, dur: 1.3, type: 'sine', vol: 0.03, attack: 0.02, channel: 'havdalah' })
     tone({ freq: 1760, at: 33 * beat + beat * 0.75, dur: 0.9, type: 'sine', vol: 0.014, attack: 0.02, channel: 'havdalah' })
+  },
+
+  regalimRotate() {
+    // Crisp limestone flagstone turning click + gentle wooden warmth.
+    tone({ freq: 245, at: 0, dur: 0.075, type: 'triangle', vol: 0.11, slideTo: 185, channel: 'regalim' })
+    tone({ freq: 520, at: 0.018, dur: 0.055, type: 'sine', vol: 0.06, slideTo: 660, channel: 'regalim' })
+    noise({ freq: 1450, at: 0, dur: 0.045, vol: 0.04, q: 1.5, channel: 'regalim' })
+  },
+
+  regalimScenicTap() {
+    // Gentle leaf/flower rustle when tapping a scenic landmark tile.
+    noise({ freq: 2400, at: 0, dur: 0.11, vol: 0.032, q: 0.9, channel: 'regalim' })
+    tone({ freq: 620, at: 0.01, dur: 0.09, type: 'sine', vol: 0.04, slideTo: 740, channel: 'regalim' })
+  },
+
+  regalimConnect(depth: number) {
+    // Rising pentatonic marimba chime as the golden road stretches closer to Jerusalem.
+    const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51]
+    const idx = Math.max(0, Math.min(scale.length - 1, Math.round(depth) - 1))
+    marimba(scale[idx], 0.02, 0.28, 0.095, 'regalim')
+  },
+
+  regalimStep() {
+    tone({
+      freq: 210,
+      slideTo: 145,
+      at: 0,
+      dur: 0.035,
+      attack: 0.004,
+      type: 'sine',
+      vol: 0.022,
+      channel: 'regalim',
+    })
+  },
+
+  regalimGateOpen() {
+    ;[392, 493.88, 587.33, 783.99, 987.77].forEach((freq, i) => {
+      marimba(freq, i * 0.065, 0.5, 0.1, 'regalim')
+    })
+    tone({ freq: 196, at: 0.04, dur: 1.1, type: 'triangle', vol: 0.055, attack: 0.03, channel: 'regalim' })
+  },
+
+  regalimRegelWin(level: 0 | 1 | 2) {
+    stopChannel(regalimSources)
+    if (level === 0) {
+      // Pesach: bright joyful spring melody (C major bounce).
+      const beat = 0.22
+      const notes: Array<[number, number, number]> = [
+        [523.25, 0, 1], [659.25, 1, 1], [783.99, 2, 1], [783.99, 3, 1],
+        [880, 4, 1], [783.99, 5, 1], [659.25, 6, 1], [783.99, 7, 1],
+        [1046.5, 8, 1.5], [880, 9.5, 0.5], [783.99, 10, 1], [659.25, 11, 1],
+        [587.33, 12, 1], [659.25, 13, 1], [523.25, 14, 2.4],
+      ]
+      notes.forEach(([freq, b, d]) => {
+        marimba(freq, b * beat, d * beat * 0.95 + 0.12, 0.1, 'regalim')
+      })
+      tone({ freq: 261.63, at: 0, dur: 1.7, type: 'sine', vol: 0.05, attack: 0.04, channel: 'regalim' })
+      tone({ freq: 392, at: 1.75, dur: 1.8, type: 'sine', vol: 0.05, attack: 0.04, channel: 'regalim' })
+      return
+    }
+
+    if (level === 1) {
+      // Shavuot (Bikkurim): lilting flute-like summer procession in G major.
+      const beat = 0.21
+      const notes: Array<[number, number, number]> = [
+        [587.33, 0, 1], [783.99, 1, 1.5], [880, 2.5, 0.5], [987.77, 3, 1],
+        [880, 4, 1], [783.99, 5, 1], [659.25, 6, 1], [783.99, 7, 1],
+        [987.77, 8, 1], [1174.66, 9, 1.5], [1046.5, 10.5, 0.5], [987.77, 11, 1],
+        [880, 12, 1], [987.77, 13, 1], [783.99, 14, 2.8],
+      ]
+      notes.forEach(([freq, b, d]) => {
+        const at = b * beat
+        const dur = d * beat * 0.95
+        tone({ freq, at, dur, type: 'sine', vol: 0.095, attack: 0.025, channel: 'regalim' })
+        tone({ freq: freq * 2, at: at + 0.01, dur: dur * 0.55, type: 'triangle', vol: 0.022, channel: 'regalim' })
+      })
+      tone({ freq: 196, at: 0, dur: 1.8, type: 'triangle', vol: 0.045, attack: 0.04, channel: 'regalim' })
+      tone({ freq: 293.66, at: 1.8, dur: 1.9, type: 'triangle', vol: 0.045, attack: 0.04, channel: 'regalim' })
+      return
+    }
+
+    // Sukkot Grand Finale: celebratory Jerusalem Simchas Beis HaShoeivah fanfare in D major!
+    const beat = 0.24
+    const melody: Array<[number, number, number]> = [
+      [587.33, 0, 1], [739.99, 1, 1], [880, 2, 1.5], [987.77, 3.5, 0.5],
+      [880, 4, 1], [739.99, 5, 1], [587.33, 6, 1.5], [739.99, 7.5, 0.5],
+      [880, 8, 1], [987.77, 9, 1], [1174.66, 10, 2],
+      [987.77, 12, 1], [880, 13, 1], [739.99, 14, 1], [880, 15, 1],
+      [1174.66, 16, 1.5], [1318.51, 17.5, 0.5], [1479.98, 18, 2],
+      [1318.51, 20, 1], [1174.66, 21, 1], [987.77, 22, 1], [1174.66, 23, 1],
+      [1479.98, 24, 1.5], [1174.66, 25.5, 0.5], [880, 26, 1], [1174.66, 27, 1],
+      [1174.66, 28, 3.4],
+    ]
+    melody.forEach(([freq, b, d], i) => {
+      const at = b * beat
+      const dur = Math.max(0.18, d * beat * 0.94)
+      tone({ freq, at, dur, type: 'triangle', vol: 0.095, attack: 0.016, channel: 'regalim' })
+      tone({ freq: freq * 2, at: at + 0.008, dur: Math.min(0.28, dur * 0.55), type: 'sine', vol: 0.025, channel: 'regalim' })
+      if (i % 2 === 0) marimba(freq * 0.5, at, 0.34, 0.04, 'regalim')
+    })
+
+    const chords: Array<[number, number, number[]]> = [
+      [0, 146.83, [293.66, 369.99, 440]],
+      [4, 196, [293.66, 392, 493.88]],
+      [8, 220, [329.63, 440, 554.37]],
+      [12, 146.83, [293.66, 369.99, 440]],
+      [16, 196, [293.66, 392, 493.88]],
+      [20, 220, [329.63, 440, 554.37]],
+      [24, 146.83, [293.66, 369.99, 440]],
+      [28, 146.83, [293.66, 440, 587.33]],
+    ]
+    chords.forEach(([b, bass, tones]) => {
+      const at = b * beat
+      const dur = 4 * beat
+      tone({ freq: bass, at, dur, type: 'sine', vol: 0.055, attack: 0.04, channel: 'regalim' })
+      tones.forEach((f, j) => {
+        tone({ freq: f, at: at + 0.02 + j * 0.015, dur: dur * 0.9, type: 'sine', vol: 0.026, attack: 0.05, channel: 'regalim' })
+      })
+    })
   },
 }

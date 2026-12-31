@@ -12,6 +12,8 @@ Jewish-themed picture-book games for kids (roughly 6–10). English title galler
 
 **Make Havdalah** — the wordless Havdalah ceremony on a twilight stone terrace. Tap the three twinkling stars to bring out Shabbat, then sort the shuffled shelf: drag the kosher grape wine, sweet besamim, and braided Havdalah candle onto the silver tray (water, onion, a single-wick candle, and a flashlight each answer with their own gentle refusal — droplets, stink ribbons, a wick ring, an electric flash). Then perform the five ordered steps: strike a match from the matchbox to light the braided candle, pour from the tilted grape bottle into the kiddush cup until it brims onto the saucer, lift the spice tower to sniff its swirling scent, inspect the flame through cupped hands, and dip the candle into the wine on the saucer to extinguish it with a wisp of steam. Lanterns glow, fireflies drift, and a shooting-star night finale plays the Eliyahu HaNavi melody.
 
+**Road to Jerusalem** — the three Shalosh Regalim pilgrimage puzzle. Tap carved Jerusalem-stone road tiles and bridges to line up an unbroken sunlit path from the village to Jerusalem's Golden Gate across three escalating levels: **Pesach** (spring wildflowers, 4×3 easy grid, matzah & lamb procession), **Shavuot** (golden summer wheat & vineyards, 5×4 medium grid, flute player, crowned Bikkurim ox & fruit baskets), and **Sukkot** (autumn olive groves & roadside sukkot, 6×4 hard grid where two villages must both connect to Jerusalem, culminating in starry twilight festoon lights and fireflies).
+
 ## Run it
 
 ```bash
@@ -41,6 +43,7 @@ All six games and the Home Hub run on a shared full-bleed responsive Canvas 2D e
 | `src/games/pesach/*` | `layout.ts`, `covers.ts`, `PesachGame.tsx` — 10 rooms, 20 foods, spring covers, roving spotlight, morning bonfire finale. |
 | `src/games/shabbat/*` | `model.ts`, `engine.ts`, `art.ts`, `ShabbatGame.tsx` — deterministic course, 100ms jump buffer, parallax twilight run, shul arrival. |
 | `src/games/havdalah/*` | `layout.ts`, `art.ts`, `HavdalahGame.tsx` — three-star twilight transition, kosher tray sorting, five-step Havdalah ritual, lantern-and-shooting-star finale. |
+| `src/games/regalim/*` | `model.ts`, `art.ts`, `RegalimGame.tsx` — 3 escalating Shalosh Regalim road-rotation puzzles (Pesach, Shavuot, Sukkot), live sunlit path connectivity, animated holiday pilgrim processions, twilight finale. |
 
 ## Design rules kept
 
@@ -58,3 +61,4 @@ Every content decision across all six games should be reviewed by a rav before p
 - **Find the Chametz**: 10-room single-piece search convention; omission of visible berachah/bittul text to keep gameplay wordless; 10 chametz & 10 non-kitniyot kosher foods (cheese-only pizza, braided challah); morning bonfire together without visible bittul step.
 - **Run to Shul**: compact muktzeh set (phone, wallet, laptop, parked car); carrying/gathering Shabbat symbols treated purely as an arcade game convention ahead of sunset arrival; no penalty on stumble or missed items.
 - **Havdalah**: kosher wine (grape bottle, not water), sweet besamim (spice tower or mint-cinnamon, not onion), and a braided multi-wick Havdalah candle (not a single-wick candle or flashlight) on the tray; wine poured to overflowing onto the saucer before the flame is dipped into the spilled wine to extinguish it; Eliyahu HaNavi sung as the closing melody.
+- **Road to Jerusalem**: Shalosh Regalim pilgrimage (*Aliyah LaRegel*) across Pesach, Shavuot (*Bikkurim* with flute, olive-wreathed gilded-horn ox, and fruit baskets per *Mishnah Bikkurim* 3:3), and Sukkot (*lulav* & *etrog*, roadside sukkot, and evening *Simchas Beis HaShoeivah* glow); road-building inspired by *Mishnah Shekalim* 1:1 (*metaknim es hadrachim* before the festival).

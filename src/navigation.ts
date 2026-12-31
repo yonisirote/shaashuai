@@ -1,6 +1,22 @@
-export type Route = '/' | '/sukkah' | '/hanukkah' | '/pesach' | '/shabbat' | '/brachot' | '/havdalah'
+export type Route =
+  | '/'
+  | '/sukkah'
+  | '/hanukkah'
+  | '/pesach'
+  | '/shabbat'
+  | '/brachot'
+  | '/havdalah'
+  | '/regalim'
 
-const ROUTES = new Set<Route>(['/sukkah', '/hanukkah', '/pesach', '/shabbat', '/brachot', '/havdalah'])
+const ROUTES = new Set<Route>([
+  '/sukkah',
+  '/hanukkah',
+  '/pesach',
+  '/shabbat',
+  '/brachot',
+  '/havdalah',
+  '/regalim',
+])
 const listeners = new Set<(route: Route) => void>()
 
 function parseHash(hash: string): Route {

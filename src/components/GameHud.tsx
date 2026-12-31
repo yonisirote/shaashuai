@@ -5,6 +5,7 @@ import {
   stopChametz,
   stopHavdalahSounds,
   stopHanukkahMusic,
+  stopRegalimSounds,
   stopShabbatSounds,
   unlockAudio,
 } from '../engine/audio'
@@ -41,6 +42,7 @@ export function GameHud({
     stopChametz()
     stopShabbatSounds()
     stopHavdalahSounds()
+    stopRegalimSounds()
     stopHanukkahMusic()
     stopBrachotAudio()
     navigate('/')

@@ -66,11 +66,31 @@ import {
   TRACK_LENGTH,
   type CourseFeature,
 } from '../games/shabbat/model'
+import {
+  REGALIM_ART_SOURCES,
+  computeBoardLayout,
+  drawBoardFrame,
+  drawJerusalemAnchor,
+  drawPilgrimGroup,
+  drawPuzzleTile,
+  drawRegelBackdrop,
+  drawVillageAnchor,
+  sampleProcessionPose,
+  type RegalimImages,
+} from '../games/regalim/art'
+import { REGALIM_LEVELS, evaluateGrid, tileKey, type GridTile } from '../games/regalim/model'
 
 export const PREVIEW_W = 640
 export const PREVIEW_H = 360
 
-export type PreviewKind = 'sukkah' | 'hanukkah' | 'pesach' | 'shabbat' | 'brachot' | 'havdalah'
+export type PreviewKind =
+  | 'sukkah'
+  | 'hanukkah'
+  | 'pesach'
+  | 'shabbat'
+  | 'brachot'
+  | 'havdalah'
+  | 'regalim'
 export type PreviewImages = Partial<Record<string, HTMLImageElement>>
 
 export interface PreviewState {
@@ -102,6 +122,7 @@ const PREVIEW_SOURCES: Record<PreviewKind, Record<string, string>> = {
     spice: havdalahSpice,
     candle: havdalahCandle,
   },
+  regalim: REGALIM_ART_SOURCES,
 }
 
 let sharedShabbatRenderer: ShabbatRenderer | null = null
@@ -619,6 +640,65 @@ export function drawHavdalahPreview(
   ctx.restore()
 }
 
+/* ----------------------------------------------------------------- Regalim */
+
+export function drawRegalimPreview(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  imgs: PreviewImages,
+  _st: PreviewState,
+): void {
+  const variant = REGALIM_LEVELS[0].variants[0]
+  const layout = computeBoardLayout(variant.cols, variant.rows)
+  const solvedGrid: GridTile[] = variant.tiles.map((def, idx) => ({
+    row: Math.floor(idx / variant.cols),
+    col: idx % variant.cols,
+    kind: def.kind,
+    rot: def.solutionRot,
+    turns: def.solutionRot,
+    solutionRot: def.solutionRot,
+    scenic: def.scenic,
+    bridge: def.bridge,
+    locked: def.locked,
+  }))
+  const res = evaluateGrid(variant, solvedGrid)
+  const bounds = { minX: 0, maxX: WORLD_W, minY: 0, maxY: WORLD_H, width: WORLD_W, height: WORLD_H }
+  const rImgs = imgs as RegalimImages
+
+  ctx.save()
+  ctx.scale(0.5, 0.5)
+
+  drawRegelBackdrop(ctx, bounds, 'pesach', rImgs, time, 0)
+  drawVillageAnchor(ctx, layout, 'pesach', rImgs, variant.villages[0].row, true, time, false)
+  drawJerusalemAnchor(ctx, layout, 'pesach', rImgs, variant.jerusalem.row, 0.85, 1, 1, time, true)
+  drawBoardFrame(ctx, layout, 'pesach', variant, time)
+
+  for (const tile of solvedGrid) {
+    drawPuzzleTile(ctx, {
+      tile,
+      layout,
+      regel: 'pesach',
+      images: rImgs,
+      angleRad: tile.rot * (Math.PI * 0.5),
+      scale: 1,
+      wobble: 0,
+      connected: res.connected.has(tileKey(tile.row, tile.col)),
+      hovered: false,
+      focused: false,
+      time,
+    })
+  }
+
+  // Illustrated Pesach family marching across the glowing golden bridge toward Jerusalem!
+  const path = res.paths[0]
+  if (path) {
+    const pose = sampleProcessionPose(layout, variant, 0, path, 0.56)
+    drawPilgrimGroup(ctx, 'pesach', rImgs, pose.x, pose.y + 8, time, true, 1, 134, false)
+  }
+
+  ctx.restore()
+}
+
 /* ----------------------------------------------------------------- Runtime */
 
 const DRAWERS: Record<
@@ -631,6 +711,7 @@ const DRAWERS: Record<
   shabbat: drawShabbatPreview,
   brachot: drawBrachotPreview,
   havdalah: drawHavdalahPreview,
+  regalim: drawRegalimPreview,
 }
 
 async function loadPreviewImages(kind: PreviewKind): Promise<PreviewImages> {
