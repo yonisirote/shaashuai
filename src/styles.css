@@ -245,6 +245,36 @@ body {
   }
 }
 
+/* ---------------------------------------------------------- Regalim Game */
+
+.regel-title-flash {
+  animation: regel-flash 950ms cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+
+@keyframes regel-flash {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.76);
+    filter: brightness(1.5);
+    box-shadow:
+      0 0 0 0 rgba(251, 191, 36, 0.85),
+      0 0 34px rgba(255, 226, 120, 0.95);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.14);
+    filter: brightness(1.22);
+    box-shadow:
+      0 0 0 12px rgba(251, 191, 36, 0.25),
+      0 0 28px rgba(255, 220, 110, 0.78);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .win-pulse,
   .win-pulse::after,
@@ -253,7 +283,8 @@ body {
   .brachot-celebrate,
   .brachot-food-bounce,
   .brachot-wobble,
-  .brachot-speaker-pulse {
+  .brachot-speaker-pulse,
+  .regel-title-flash {
     animation: none;
   }
 }

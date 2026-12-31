@@ -143,141 +143,54 @@ function hitTestTile(layout: BoardLayout, wx: number, wy: number): number | null
   return row * layout.cols + col
 }
 
-/* --------------------------------------------------------- HUD Regel Pips */
+/* -------------------------------------------------------- HUD Chag Title */
 
-function PesachIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle
-        cx="12"
-        cy="12"
-        r="8.5"
-        fill={active ? '#f5dca0' : '#d6ccb8'}
-        stroke={active ? '#9f6b24' : '#857762'}
-        strokeWidth="1.8"
-      />
-      <circle cx="9.2" cy="9.2" r="1.1" fill="#8b5a2b" />
-      <circle cx="14.6" cy="9.6" r="1.1" fill="#8b5a2b" />
-      <circle cx="11.8" cy="12.2" r="1.1" fill="#8b5a2b" />
-      <circle cx="8.8" cy="14.4" r="1.1" fill="#8b5a2b" />
-      <circle cx="14.8" cy="14.4" r="1.1" fill="#8b5a2b" />
-    </svg>
-  )
+const REGEL_HEBREW_NAME: Record<0 | 1 | 2, string> = {
+  0: 'פסח',
+  1: 'שבועות',
+  2: 'סוכות',
 }
 
-function ShavuotIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 13.5h14l-1.8 6H6.8L5 13.5Z"
-        fill={active ? '#d4943a' : '#b7a98f'}
-        stroke={active ? '#7c4d12' : '#6e6250'}
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <circle cx="9" cy="10.2" r="2.7" fill={active ? '#7c3aed' : '#9c92a3'} />
-      <circle cx="15" cy="10.2" r="2.8" fill={active ? '#dc2626' : '#a68c8c'} />
-      <circle cx="12" cy="7.5" r="2.6" fill={active ? '#facc15' : '#c4b898'} />
-    </svg>
-  )
-}
-
-function SukkotIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M10.5 20V5"
-        stroke={active ? '#2f8540' : '#738570'}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M10.5 5C7.2 7.5 7 12.5 10.5 15.5C14 12.5 13.8 7.5 10.5 5Z"
-        fill={active ? '#4ead4f' : '#8da38b'}
-      />
-      <ellipse
-        cx="16.4"
-        cy="15.2"
-        rx="3.4"
-        ry="4.2"
-        transform="rotate(-14 16.4 15.2)"
-        fill={active ? '#facc15' : '#c7be9b'}
-        stroke={active ? '#b47b08' : '#7d745a'}
-        strokeWidth="1.4"
-      />
-    </svg>
-  )
-}
-
-function RegalimPips({
-  current,
-  completed,
+function RegelTitleBadge({
+  level,
+  flashKey,
   dark,
-  onSelect,
 }: {
-  current: 0 | 1 | 2
-  completed: readonly boolean[]
+  level: 0 | 1 | 2
+  flashKey: number
   dark: boolean
-  onSelect: (idx: 0 | 1 | 2) => void
 }) {
-  const specs: Array<{ idx: 0 | 1 | 2; label: string }> = [
-    { idx: 0, label: 'Pesach — Level 1' },
-    { idx: 1, label: 'Shavuot — Level 2' },
-    { idx: 2, label: 'Sukkot — Level 3' },
-  ]
-
   return (
     <div
-      className="flex items-center gap-1.5 rounded-full px-2 py-1.5"
-      style={{
-        background: dark ? 'rgba(24, 20, 36, 0.84)' : 'rgba(255, 250, 238, 0.94)',
-        border: dark
-          ? '1.5px solid rgba(255, 228, 178, 0.36)'
-          : '1.5px solid rgba(255, 255, 255, 0.92)',
-        boxShadow: dark
-          ? '0 6px 18px rgba(0, 0, 0, 0.4)'
-          : '0 6px 18px rgba(32, 24, 16, 0.18)',
-      }}
+      className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center p-3 sm:p-4"
+      style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}
     >
-      {specs.map(({ idx, label }) => {
-        const isCurrent = current === idx
-        const isDone = completed[idx]
-        const active = isCurrent || isDone
-        return (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => onSelect(idx)}
-            aria-label={label}
-            aria-current={isCurrent ? 'step' : undefined}
-            className={`relative grid h-9 w-9 cursor-pointer place-items-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95 ${
-              isDone ? 'hud-badge-bump' : ''
-            }`}
-            style={{
-              background: isDone
-                ? 'linear-gradient(180deg, #34d399 0%, #059669 100%)'
-                : isCurrent
-                  ? 'linear-gradient(180deg, #fde68a 0%, #f59e0b 100%)'
-                  : dark
-                    ? 'rgba(255, 255, 255, 0.1)'
-                    : 'rgba(130, 102, 68, 0.12)',
-              boxShadow: isCurrent
-                ? '0 0 0 2px rgba(255, 250, 230, 0.95), 0 3px 10px rgba(245, 158, 11, 0.4)'
-                : isDone
-                  ? '0 2px 8px rgba(5, 150, 105, 0.35)'
-                  : 'none',
-            }}
-          >
-            {idx === 0 ? (
-              <PesachIcon active={active} />
-            ) : idx === 1 ? (
-              <ShavuotIcon active={active} />
-            ) : (
-              <SukkotIcon active={active} />
-            )}
-          </button>
-        )
-      })}
+      <div
+        key={`${level}-${flashKey}`}
+        lang="he"
+        dir="rtl"
+        className="regel-title-flash flex h-[46px] items-center justify-center rounded-full px-6 font-[Heebo] text-[1.4rem] leading-none font-black tracking-tight sm:text-[1.55rem]"
+        style={
+          dark
+            ? {
+                color: '#fff6e0',
+                background: 'rgba(24, 20, 36, 0.84)',
+                border: '1.5px solid rgba(255, 228, 178, 0.44)',
+                boxShadow:
+                  '0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 245, 220, 0.2)',
+                textShadow: '0 2px 8px rgba(255, 214, 110, 0.45)',
+              }
+            : {
+                color: '#4a2e16',
+                background: 'rgba(255, 250, 238, 0.94)',
+                border: '1.5px solid rgba(255, 255, 255, 0.94)',
+                boxShadow:
+                  '0 6px 18px rgba(32, 24, 16, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
+              }
+        }
+      >
+        {REGEL_HEBREW_NAME[level]}
+      </div>
     </div>
   )
 }
@@ -294,7 +207,7 @@ export function RegalimGame() {
 
   const [muted, setMutedState] = useState(() => isSoundMuted())
   const [levelUI, setLevelUI] = useState<0 | 1 | 2>(0)
-  const [completedUI, setCompletedUI] = useState<[boolean, boolean, boolean]>([false, false, false])
+  const [flashKey, setFlashKey] = useState(0)
   const [wonUI, setWonUI] = useState(false)
   const [darkUI, setDarkUI] = useState(false)
   const [statusMessage, setStatusMessage] = useState(
@@ -317,6 +230,7 @@ export function RegalimGame() {
     burstsRef.current = []
     shakeRef.current.reset()
     setLevelUI(idx)
+    setFlashKey((k) => k + 1)
     setDarkUI(false)
     setWonUI(false)
     setStatusMessage(
@@ -325,17 +239,8 @@ export function RegalimGame() {
   }, [])
 
   const restart = useCallback(() => {
-    setCompletedUI([false, false, false])
     loadLevel(0, true)
   }, [loadLevel])
-
-  const selectRegel = useCallback(
-    (idx: 0 | 1 | 2) => {
-      sfx.uiTap()
-      loadLevel(idx, false)
-    },
-    [loadLevel],
-  )
 
   const toggleMute = useCallback(() => {
     const next = !isSoundMuted()
@@ -465,11 +370,6 @@ export function RegalimGame() {
       })
 
       const idx = s.levelIdx
-      setCompletedUI((prev) => {
-        const next: [boolean, boolean, boolean] = [...prev] as [boolean, boolean, boolean]
-        next[idx] = true
-        return next
-      })
 
       if (idx < 2) {
         const nextLvl = (idx + 1) as 0 | 1 | 2
@@ -861,20 +761,13 @@ export function RegalimGame() {
         className="game-canvas-surface"
         style={{ cursor: cursorPointer ? 'pointer' : 'default' }}
       />
+      <RegelTitleBadge level={levelUI} flashKey={flashKey} dark={darkUI} />
       <GameHud
         tone={darkUI ? 'dark' : 'light'}
         muted={muted}
         onToggleMute={toggleMute}
         onRestart={restart}
         won={wonUI}
-        leftSlot={
-          <RegalimPips
-            current={levelUI}
-            completed={completedUI}
-            dark={darkUI}
-            onSelect={selectRegel}
-          />
-        }
         statusMessage={statusMessage}
       />
     </div>
