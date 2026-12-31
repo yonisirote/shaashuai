@@ -156,167 +156,175 @@ const ES = (): TileDef => ({ kind: 'elbow', solutionRot: 1 })
 const SW = (): TileDef => ({ kind: 'elbow', solutionRot: 2 })
 const WN = (): TileDef => ({ kind: 'elbow', solutionRot: 3 })
 const T_E = (): TileDef => ({ kind: 'tee', solutionRot: 1 }) // N-E-S
-const T_S = (): TileDef => ({ kind: 'tee', solutionRot: 2 }) // E-S-W
-const X = (): TileDef => ({ kind: 'cross', solutionRot: 0 })
 const SC = (scenic: ScenicKind): TileDef => ({ kind: 'scenic', solutionRot: 0, scenic })
 
 /* ---------------------------------------------------------- 3 Regalim Levels */
 
 /**
- * Level 1 — Pesach (Spring, 4x3, Easy)
- * Bright Galilean spring hills, wildflowers, babbling brook bridge.
+ * Level 1 — Pesach (Spring, 5x3, Easy+)
+ * Bright Galilean spring hills, wildflowers, babbling brook bridge, winding path.
  */
 const PESACH_VARIANT_A: LevelVariant = {
-  cols: 4,
+  cols: 5,
   rows: 3,
   villages: [{ row: 1, col: 0, side: DIR_W }],
-  jerusalem: { row: 1, col: 3, side: DIR_E },
+  jerusalem: { row: 0, col: 4, side: DIR_E },
   streamCells: [
     [0, 2],
     [1, 2],
     [2, 2],
   ],
-  // Solution path:
-  // (1,0) W->N [WN] -> (0,0) S->E [ES] -> (0,1) W->E [H] -> (0,2) W->E [H bridge]
-  // -> (0,3) W->S [SW] -> (1,3) N->E [NE] -> Jerusalem!
+  // Solution path (12 tiles):
+  // (1,0) W->S [SW] -> (2,0) N->E [NE] -> (2,1) W->N [WN] -> (1,1) S->N [V]
+  // -> (0,1) S->E [ES] -> (0,2) W->E [H bridge] -> (0,3) W->S [SW] -> (1,3) N->S [V]
+  // -> (2,3) N->E [NE] -> (2,4) W->N [WN] -> (1,4) S->N [V] -> (0,4) S->E [ES] -> Jerusalem!
   tiles: [
-    ES(), H(), H(true), SW(),
-    WN(), SC('wildflowers'), SC('pond'), NE(),
-    NE(), H(), H(true), WN(),
+    SC('wildflowers'), ES(), H(true), SW(), ES(),
+    SW(), V(), SC('pond'), V(), V(),
+    NE(), WN(), SC('pond'), NE(), WN(),
   ],
 }
 
 const PESACH_VARIANT_B: LevelVariant = {
-  cols: 4,
-  rows: 3,
-  villages: [{ row: 2, col: 0, side: DIR_W }],
-  jerusalem: { row: 0, col: 3, side: DIR_E },
-  streamCells: [
-    [0, 1],
-    [1, 1],
-    [2, 1],
-  ],
-  // Solution path:
-  // (2,0) W->E [H] -> (2,1) W->E [H bridge] -> (2,2) W->N [WN]
-  // -> (1,2) S->N [V] -> (0,2) S->E [ES] -> (0,3) W->E [H] -> Jerusalem!
-  tiles: [
-    SC('wildflowers'), SC('pond'), ES(), H(),
-    ES(), H(true), V(), SW(),
-    H(), H(true), WN(), SC('wildflowers'),
-  ],
-}
-
-/**
- * Level 2 — Shavuot / Bikkurim (Summer, 5x4, Medium)
- * Golden wheat fields, grape vineyards, river crossing, winding hillside road.
- */
-const SHAVUOT_VARIANT_A: LevelVariant = {
   cols: 5,
-  rows: 4,
+  rows: 3,
   villages: [{ row: 0, col: 0, side: DIR_W }],
   jerusalem: { row: 2, col: 4, side: DIR_E },
   streamCells: [
     [0, 2],
     [1, 2],
     [2, 2],
-    [3, 2],
   ],
-  // Solution path:
-  // (0,0) W->S [SW] -> (1,0) N->E [NE] -> (1,1) W->S [SW] -> (2,1) N->S [V]
-  // -> (3,1) N->E [NE] -> (3,2) W->E [H bridge] -> (3,3) W->N [WN]
-  // -> (2,3) S->N [V] -> (1,3) S->E [ES] -> (1,4) W->S [SW] -> (2,4) N->E [NE] -> Jerusalem!
+  // Solution path (11 tiles):
+  // (0,0) W->E [H] -> (0,1) W->S [SW] -> (1,1) N->W [WN] -> (1,0) E->S [ES]
+  // -> (2,0) N->E [NE] -> (2,1) W->E [H] -> (2,2) W->E [H bridge] -> (2,3) W->N [WN]
+  // -> (1,3) S->E [ES] -> (1,4) W->S [SW] -> (2,4) N->E [NE] -> Jerusalem!
   tiles: [
-    SW(), SC('wheat'), SC('pond'), ES(), SW(),
-    NE(), SW(), H(true), ES(), SW(),
-    SC('vineyard'), V(), SC('pond'), V(), NE(),
-    ES(), NE(), H(true), WN(), SC('wheat'),
-  ],
-}
-
-const SHAVUOT_VARIANT_B: LevelVariant = {
-  cols: 5,
-  rows: 4,
-  villages: [{ row: 3, col: 0, side: DIR_W }],
-  jerusalem: { row: 1, col: 4, side: DIR_E },
-  streamCells: [
-    [0, 2],
-    [1, 2],
-    [2, 2],
-    [3, 2],
-  ],
-  // Solution path:
-  // (3,0) W->N [WN] -> (2,0) S->N [V] -> (1,0) S->E [ES] -> (1,1) W->N [WN]
-  // -> (0,1) S->E [ES] -> (0,2) W->E [H bridge] -> (0,3) W->S [SW]
-  // -> (1,3) N->S [V] -> (2,3) N->E [NE] -> (2,4) W->N [WN] -> (1,4) S->E [ES] -> Jerusalem!
-  tiles: [
-    SC('wheat'), ES(), H(true), SW(), SC('vineyard'),
-    ES(), WN(), SC('pond'), V(), ES(),
-    V(), SC('vineyard'), H(true), NE(), WN(),
-    WN(), H(), SC('pond'), H(), SC('wheat'),
+    H(), SW(), SC('pond'), ES(), SC('wildflowers'),
+    ES(), WN(), SC('pond'), ES(), SW(),
+    NE(), H(), H(true), WN(), NE(),
   ],
 }
 
 /**
- * Level 3 — Sukkot (Autumn Harvest, 6x4, Hard)
- * Two pilgrim villages (upper & lower) must BOTH connect via a T-junction/crossroad
- * through olive groves, a roadside Sukkah, and a river bridge to Jerusalem!
+ * Level 2 — Shavuot / Bikkurim (Summer, 6x4, Medium+)
+ * Golden wheat fields, grape vineyards, river crossing, winding 17-tile hillside road.
  */
-const SUKKOT_VARIANT_A: LevelVariant = {
+const SHAVUOT_VARIANT_A: LevelVariant = {
   cols: 6,
   rows: 4,
-  villages: [
-    { row: 0, col: 0, side: DIR_W },
-    { row: 3, col: 0, side: DIR_W },
-  ],
-  jerusalem: { row: 1, col: 5, side: DIR_E },
+  villages: [{ row: 1, col: 0, side: DIR_W }],
+  jerusalem: { row: 2, col: 5, side: DIR_E },
   streamCells: [
     [0, 3],
     [1, 3],
     [2, 3],
     [3, 3],
   ],
-  // Upper village:
-  // (0,0) W->E [H] -> (0,1) W->S [SW] -> (1,1) N->E [NE] -> (1,2) W->S [T_S] (merges!)
-  // Lower village:
-  // (3,0) W->N [WN] -> (2,0) S->E [ES] -> (2,1) W->E [H] -> (2,2) W->N [WN] -> (1,2) S->E [T_S]!
-  // Combined from (1,2) E:
-  // (1,3) W->E [H bridge] -> (1,4) W->S [SW] -> (2,4) N->S [V] -> (3,4) N->E [NE]
-  // -> (3,5) W->N [WN] -> (2,5) S->N [V] -> (1,5) S->E [ES] -> Jerusalem!
+  // Solution path (17 tiles):
+  // (1,0) W->N [WN] -> (0,0) S->E [ES] -> (0,1) W->S [SW] -> (1,1) N->E [NE]
+  // -> (1,2) W->S [SW] -> (2,2) N->W [WN] -> (2,1) E->S [ES] -> (3,1) N->E [NE]
+  // -> (3,2) W->E [H] -> (3,3) W->E [H bridge] -> (3,4) W->N [WN] -> (2,4) S->N [V]
+  // -> (1,4) S->N [V] -> (0,4) S->E [ES] -> (0,5) W->S [SW] -> (1,5) N->S [V]
+  // -> (2,5) N->E [NE] -> Jerusalem!
   tiles: [
-    H(), SW(), SC('olive'), SC('pond'), ES(), SW(),
-    SC('olive'), NE(), T_S(), H(true), SW(), ES(),
-    ES(), H(), WN(), SC('sukkah'), V(), V(),
-    WN(), SC('sukkah'), H(), H(true), NE(), WN(),
+    ES(), SW(), SC('wheat'), SC('pond'), ES(), SW(),
+    WN(), NE(), SW(), SC('pond'), V(), V(),
+    SC('vineyard'), ES(), WN(), SC('pond'), V(), NE(),
+    ES(), NE(), H(), H(true), WN(), SC('wheat'),
   ],
 }
 
-const SUKKOT_VARIANT_B: LevelVariant = {
+const SHAVUOT_VARIANT_B: LevelVariant = {
   cols: 6,
   rows: 4,
-  villages: [
-    { row: 0, col: 0, side: DIR_W },
-    { row: 3, col: 0, side: DIR_W },
-  ],
-  jerusalem: { row: 2, col: 5, side: DIR_E },
+  villages: [{ row: 3, col: 0, side: DIR_W }],
+  jerusalem: { row: 0, col: 5, side: DIR_E },
   streamCells: [
     [0, 2],
     [1, 2],
     [2, 2],
     [3, 2],
   ],
-  // Upper village:
-  // (0,0) W->S [SW] -> (1,0) N->E [NE] -> (1,1) W->N [WN] -> (0,1) S->E [ES]
-  // -> (0,2) W->E [H bridge] -> (0,3) W->S [SW] -> (1,3) N->S [V] -> (2,3) N->E [T_N] (merges!)
-  // Lower village:
-  // (3,0) W->E [H] -> (3,1) W->E [H] -> (3,2) W->E [H bridge] -> (3,3) W->N [WN] -> (2,3) S->E?
-  // Wait: let's make (2,3) T_E (N-E-S)! Then N comes from (1,3), S comes from (3,3), E goes to (2,4)!
-  // Combined from (2,3) E:
-  // (2,4) W->N [WN] -> (1,4) S->E [ES] -> (1,5) W->S [SW] -> (2,5) N->E [NE] -> Jerusalem!
+  // Solution path (17 tiles):
+  // (3,0) W->N [WN] -> (2,0) S->E [ES] -> (2,1) W->N [WN] -> (1,1) S->W [SW]
+  // -> (1,0) E->N [NE] -> (0,0) S->E [ES] -> (0,1) W->E [H] -> (0,2) W->E [H bridge]
+  // -> (0,3) W->S [SW] -> (1,3) N->S [V] -> (2,3) N->E [NE] -> (2,4) W->S [SW]
+  // -> (3,4) N->E [NE] -> (3,5) W->N [WN] -> (2,5) S->N [V] -> (1,5) S->N [V]
+  // -> (0,5) S->E [ES] -> Jerusalem!
   tiles: [
-    SW(), ES(), H(true), SW(), SC('olive'), ES(),
-    NE(), WN(), SC('pond'), V(), ES(), SW(),
-    SC('sukkah'), ES(), SC('pond'), T_E(), WN(), NE(),
-    H(), H(), H(true), WN(), SC('sukkah'), X(),
+    ES(), H(), H(true), SW(), SC('wheat'), ES(),
+    NE(), SW(), SC('pond'), V(), SC('vineyard'), V(),
+    ES(), WN(), SC('pond'), NE(), SW(), V(),
+    WN(), SC('wheat'), SC('pond'), SC('vineyard'), NE(), WN(),
+  ],
+}
+
+/**
+ * Level 3 — Sukkot (Autumn Harvest, 7x5, Hard+)
+ * Two pilgrim villages (upper & lower) must BOTH connect via a T-junction
+ * through olive groves, roadside sukkot, and stream bridges to Jerusalem!
+ */
+const SUKKOT_VARIANT_A: LevelVariant = {
+  cols: 7,
+  rows: 5,
+  villages: [
+    { row: 0, col: 0, side: DIR_W },
+    { row: 4, col: 0, side: DIR_W },
+  ],
+  jerusalem: { row: 2, col: 6, side: DIR_E },
+  streamCells: [
+    [0, 3],
+    [1, 3],
+    [2, 3],
+    [3, 3],
+    [4, 3],
+  ],
+  // Upper village (10 tiles to merge):
+  // (0,0) H -> (0,1) SW -> (1,1) WN -> (1,0) ES -> (2,0) NE -> (2,1) H
+  // -> (2,2) WN -> (1,2) ES -> (1,3) H bridge -> (1,4) SW -> (2,4) T_E
+  // Lower village (8 tiles to merge):
+  // (4,0) WN -> (3,0) ES -> (3,1) SW -> (4,1) NE -> (4,2) H -> (4,3) H bridge
+  // -> (4,4) WN -> (3,4) V -> (2,4) T_E
+  // Combined from (2,4) T_E -> E:
+  // (2,5) WN -> (1,5) V -> (0,5) ES -> (0,6) SW -> (1,6) V -> (2,6) NE -> Jerusalem!
+  tiles: [
+    H(), SW(), SC('olive'), SC('pond'), SC('sukkah'), ES(), SW(),
+    ES(), WN(), ES(), H(true), SW(), V(), V(),
+    NE(), H(), WN(), SC('pond'), T_E(), WN(), NE(),
+    ES(), SW(), SC('sukkah'), SC('pond'), V(), SC('olive'), H(),
+    WN(), NE(), H(), H(true), WN(), SC('sukkah'), SC('olive'),
+  ],
+}
+
+const SUKKOT_VARIANT_B: LevelVariant = {
+  cols: 7,
+  rows: 5,
+  villages: [
+    { row: 0, col: 0, side: DIR_W },
+    { row: 4, col: 0, side: DIR_W },
+  ],
+  jerusalem: { row: 1, col: 6, side: DIR_E },
+  streamCells: [
+    [0, 3],
+    [1, 3],
+    [2, 3],
+    [3, 3],
+    [4, 3],
+  ],
+  // Upper village (6 tiles to merge):
+  // (0,0) SW -> (1,0) NE -> (1,1) WN -> (0,1) ES -> (0,2) SW -> (1,2) V -> (2,2) T_E
+  // Lower village (8 tiles to merge):
+  // (4,0) WN -> (3,0) V -> (2,0) ES -> (2,1) SW -> (3,1) V -> (4,1) NE -> (4,2) WN -> (3,2) V -> (2,2) T_E
+  // Combined from (2,2) T_E -> E:
+  // (2,3) H bridge -> (2,4) SW -> (3,4) V -> (4,4) NE -> (4,5) WN -> (3,5) ES
+  // -> (3,6) WN -> (2,6) V -> (1,6) ES -> Jerusalem!
+  tiles: [
+    SW(), ES(), SW(), SC('pond'), SC('olive'), SC('sukkah'), SC('olive'),
+    NE(), WN(), V(), SC('pond'), SC('sukkah'), SC('olive'), ES(),
+    ES(), SW(), T_E(), H(true), SW(), SC('sukkah'), V(),
+    V(), V(), V(), SC('pond'), V(), ES(), WN(),
+    WN(), NE(), WN(), SC('pond'), NE(), WN(), SC('olive'),
   ],
 }
 
@@ -492,9 +500,11 @@ export function createScrambledGrid(
   }
 
   // How much of the solution path should start rotated away from solved.
-  const scrambleChance = levelIndex === 0 ? 0.68 : levelIndex === 1 ? 0.78 : 0.86
+  const scrambleChance = levelIndex === 0 ? 0.85 : levelIndex === 1 ? 0.9 : 0.95
+  const minScrambled = Math.ceil(solutionKeys.size * 0.72)
 
-  for (let attempt = 0; attempt < 20; attempt++) {
+  for (let attempt = 0; attempt < 25; attempt++) {
+    let scrambledOnPath = 0
     const grid: GridTile[] = variant.tiles.map((def, idx) => {
       const row = Math.floor(idx / variant.cols)
       const col = idx % variant.cols
@@ -507,6 +517,7 @@ export function createScrambledGrid(
           if (rng() < scrambleChance) {
             const off = offsets[Math.floor(rng() * offsets.length)]
             rot = (def.solutionRot + off) % 4
+            scrambledOnPath++
           }
         } else {
           // Scramble decoy tiles freely for visual variety.
@@ -527,27 +538,19 @@ export function createScrambledGrid(
       }
     })
 
-    // Ensure at least the first village entrance tile starts nicely connected on Pesach
-    // (instant visual teaching!) while never allowing the level to start solved.
-    if (levelIndex === 0 && variant.villages.length > 0) {
-      const v0 = variant.villages[0]
-      const firstIdx = v0.row * variant.cols + v0.col
-      grid[firstIdx].rot = grid[firstIdx].solutionRot
-      grid[firstIdx].turns = grid[firstIdx].solutionRot
-    }
-
     // Ensure the Jerusalem entrance tile itself is turned away so the finale pops cleanly.
     const jIdx = variant.jerusalem.row * variant.cols + variant.jerusalem.col
     const jTile = grid[jIdx]
-    if (jTile.kind !== 'scenic' && jTile.kind !== 'cross' && !jTile.locked) {
+    if (jTile.kind !== 'scenic' && jTile.kind !== 'cross' && !jTile.locked && jTile.rot === jTile.solutionRot) {
       const offsets = validOffsetChoices(jTile.kind)
       const off = offsets[Math.floor(rng() * offsets.length)]
       jTile.rot = (jTile.solutionRot + off) % 4
       jTile.turns = jTile.rot
+      scrambledOnPath++
     }
 
     const check = evaluateGrid(variant, grid)
-    if (!check.solved) {
+    if (!check.solved && scrambledOnPath >= minScrambled) {
       return grid
     }
   }
