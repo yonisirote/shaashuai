@@ -24,7 +24,7 @@ import scenicWildflowersUrl from '../../assets/art/regalim/scenic-wildflowers.we
 import scenicWheatUrl from '../../assets/art/regalim/scenic-wheat.webp'
 import scenicSukkahUrl from '../../assets/art/regalim/scenic-sukkah.webp'
 import scenicOliveUrl from '../../assets/art/regalim/scenic-olive.webp'
-import scenicGrapesUrl from '../../assets/art/pesach/food-grapes.webp'
+import scenicVineyardUrl from '../../assets/art/regalim/scenic-vineyard.webp'
 import pilgrimPesachUrl from '../../assets/art/regalim/pilgrim-pesach.webp'
 import pilgrimShavuotUrl from '../../assets/art/regalim/pilgrim-shavuot.webp'
 import pilgrimSukkotUrl from '../../assets/art/regalim/pilgrim-sukkot.webp'
@@ -52,7 +52,7 @@ export const REGALIM_ART_SOURCES = {
   wheat: scenicWheatUrl,
   sukkah: scenicSukkahUrl,
   olive: scenicOliveUrl,
-  grapes: scenicGrapesUrl,
+  vineyard: scenicVineyardUrl,
   'pilgrim-pesach': pilgrimPesachUrl,
   'pilgrim-shavuot': pilgrimShavuotUrl,
   'pilgrim-sukkot': pilgrimSukkotUrl,
@@ -770,10 +770,10 @@ export function drawJerusalemAnchor(
   const lanternLeftLit = litCount >= 1
   const lanternRightLit = litCount >= totalVillages
   if (lanternLeftLit) {
-    drawSpriteGlow(ctx, gateCenterX - spriteH * 0.06, gateCenterY - spriteH * 0.01, 34, 'amber', 0.72)
+    drawSpriteGlow(ctx, gateCenterX - spriteH * 0.05, gateCenterY + spriteH * 0.06, 34, 'amber', 0.72)
   }
   if (lanternRightLit) {
-    drawSpriteGlow(ctx, gateCenterX + spriteH * 0.26, gateCenterY - spriteH * 0.01, 34, 'amber', 0.72)
+    drawSpriteGlow(ctx, gateCenterX + spriteH * 0.24, gateCenterY + spriteH * 0.07, 34, 'amber', 0.72)
   }
 
   // Fluttering festive banners above the ramparts when celebrating!
@@ -963,58 +963,16 @@ function drawScenicTileArt(
     return
   }
 
-  if (scenic === 'vineyard') {
-    // Timber pergola + real watercolor grape clusters from Shaashuai's art library!
-    ctx.strokeStyle = '#6d4726'
-    ctx.lineWidth = 4.2
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(-half * 0.54, half * 0.52)
-    ctx.lineTo(-half * 0.54, -half * 0.42)
-    ctx.moveTo(half * 0.54, half * 0.52)
-    ctx.lineTo(half * 0.54, -half * 0.42)
-    ctx.moveTo(-half * 0.64, -half * 0.34)
-    ctx.lineTo(half * 0.64, -half * 0.34)
-    ctx.stroke()
-
-    // Watercolor vine canopy leaves
-    ctx.fillStyle = '#5c9443'
-    ctx.strokeStyle = '#385e29'
-    ctx.lineWidth = 1.4
-    for (const [lx, ly, lr] of [
-      [-half * 0.34, -half * 0.32, half * 0.2],
-      [0, -half * 0.38, half * 0.23],
-      [half * 0.34, -half * 0.32, half * 0.2],
-    ]) {
-      ctx.beginPath()
-      ctx.arc(lx, ly, lr, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-    }
-
-    if (images.grapes && images.grapes.complete && images.grapes.naturalWidth > 0) {
-      drawSprite(ctx, images.grapes, -half * 0.22, half * 0.1, {
-        h: size * 0.44,
-        rot: -0.08,
-        shadowAlpha: 0.16,
-      })
-      drawSprite(ctx, images.grapes, half * 0.22, half * 0.08, {
-        h: size * 0.42,
-        rot: 0.1,
-        shadowAlpha: 0.16,
-      })
-    }
-    return
-  }
-
   const img =
     scenic === 'wildflowers'
       ? images.wildflowers
       : scenic === 'wheat'
         ? images.wheat
-        : scenic === 'sukkah'
-          ? images.sukkah
-          : images.olive
+        : scenic === 'vineyard'
+          ? images.vineyard
+          : scenic === 'sukkah'
+            ? images.sukkah
+            : images.olive
 
   if (img && img.complete && img.naturalWidth > 0) {
     const gentleSway =
