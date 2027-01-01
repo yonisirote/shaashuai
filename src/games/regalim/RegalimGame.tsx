@@ -655,7 +655,7 @@ export function RegalimGame() {
       drawConnectedFlowCue(ctx, s.layout, s.evalResult.connected, s.evalResult.depth, t)
 
       // 7. Illustrated holiday pilgrims (waiting outside village or marching along the road!)
-      const pilgrimH = s.levelIdx === 0 ? 124 : s.levelIdx === 1 ? 104 : 96
+      const pilgrimH = s.levelIdx === 0 ? 112 : s.levelIdx === 1 ? 96 : 86
       if (s.phase === 'playing') {
         s.variant.villages.forEach((village, vIdx) => {
           const edge = tileEdgePoint(s.layout, village.row, village.col, DIR_W)
@@ -663,12 +663,12 @@ export function RegalimGame() {
             ctx,
             s.regel,
             imgs,
-            edge.x - (compactVillage ? 52 : 70),
-            edge.y + 22,
+            edge.x - (compactVillage ? 68 : 74),
+            edge.y + 24,
             t + vIdx * 0.7,
             false,
             1,
-            compactVillage ? 84 : 112,
+            compactVillage ? 78 : 96,
             false,
           )
         })
