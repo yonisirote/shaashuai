@@ -39,6 +39,7 @@ import {
   REGALIM_LEVELS,
   createScrambledGrid,
   evaluateGrid,
+  generateRandomLevelVariant,
   isRotatable,
   tileKey,
   type ConnectivityResult,
@@ -63,7 +64,6 @@ interface Burst {
 interface LevelSession {
   levelIdx: 0 | 1 | 2
   regel: RegelId
-  variantIdx: number
   variant: LevelVariant
   layout: BoardLayout
   grid: GridTile[]
@@ -87,10 +87,9 @@ interface LevelSession {
 const BURST_LIFE = 1.15
 const PROCESSION_DURATION = 3.6
 
-function makeSession(levelIdx: 0 | 1 | 2, variantOffset: number): LevelSession {
+function makeSession(levelIdx: 0 | 1 | 2): LevelSession {
   const spec = REGALIM_LEVELS[levelIdx]
-  const variantIdx = ((variantOffset % spec.variants.length) + spec.variants.length) % spec.variants.length
-  const variant = spec.variants[variantIdx]
+  const variant = generateRandomLevelVariant(levelIdx, Math.random)
   const layout = computeBoardLayout(variant.cols, variant.rows)
   const grid = createScrambledGrid(variant, levelIdx, Math.random)
   const anims: TileAnim[] = grid.map((tile) => ({
@@ -106,7 +105,6 @@ function makeSession(levelIdx: 0 | 1 | 2, variantOffset: number): LevelSession {
   return {
     levelIdx,
     regel: spec.id,
-    variantIdx,
     variant,
     layout,
     grid,
@@ -215,17 +213,15 @@ export function RegalimGame() {
   )
   const [cursorPointer, setCursorPointer] = useState(false)
 
-  const variantCounterRef = useRef(0)
-  const sessionRef = useRef<LevelSession>(makeSession(0, 0))
+  const sessionRef = useRef<LevelSession>(makeSession(0))
   const particlesRef = useRef<ParticlePool>(new ParticlePool(260))
   const shakeRef = useRef<CameraShake>(new CameraShake())
   const burstsRef = useRef<Burst[]>([])
   const timeRef = useRef(0)
 
-  const loadLevel = useCallback((idx: 0 | 1 | 2, advanceVariant = false) => {
+  const loadLevel = useCallback((idx: 0 | 1 | 2) => {
     stopRegalimSounds()
-    if (advanceVariant) variantCounterRef.current += 1
-    sessionRef.current = makeSession(idx, variantCounterRef.current)
+    sessionRef.current = makeSession(idx)
     particlesRef.current.clear()
     burstsRef.current = []
     shakeRef.current.reset()
@@ -239,7 +235,7 @@ export function RegalimGame() {
   }, [])
 
   const restart = useCallback(() => {
-    loadLevel(0, true)
+    loadLevel(0)
   }, [loadLevel])
 
   const toggleMute = useCallback(() => {
@@ -569,7 +565,7 @@ export function RegalimGame() {
             const nextLvl = s.pendingNextLevel
             s.pendingNextLevel = null
             s.pendingSwitchAt = null
-            loadLevel(nextLvl, false)
+            loadLevel(nextLvl)
             return
           }
         } else if (s.levelIdx === 2 && elapsed >= PROCESSION_DURATION + 0.35) {

@@ -730,15 +730,73 @@ export function drawBoardFrame(
       ctx.fillRect(cx - riverW * 0.28, layout.y - 6, riverW * 0.56, layout.height + 12)
     }
 
-    // Gentle sunlit sparkles drifting down the painted water current
-    for (let i = 0; i < 8; i++) {
-      const flowY = ((i * 74 + time * 26) % (layout.height + 24)) - 12
-      const rx = cx + Math.sin(flowY * 0.025 + i) * (riverW * 0.1)
-      const tw = 0.4 + 0.6 * Math.sin(time * 3.2 + i * 1.7)
-      ctx.fillStyle = `rgba(255, 255, 245, ${0.42 * tw})`
+    // Animated streaming water layer flowing smoothly downstream inside the painted brook!
+    // Matches the gentle S-curve of river-strip.webp so mossy banks stay anchored while water streams.
+    const riverCenterXAt = (normY: number): number =>
+      cx + Math.sin(normY * Math.PI * 3.1 - 0.55) * (riverW * 0.085)
+
+    const flowSpan = layout.height + 90
+    ctx.lineCap = 'round'
+
+    // 1. Sinuous pale-aqua & white watercolor current ribbons gliding downstream
+    for (let lane = -1; lane <= 1; lane++) {
+      const speed = lane === 0 ? 48 : 37 + lane * 4
+      const count = 6
+      for (let i = 0; i < count; i++) {
+        const rawY = ((i * (flowSpan / count) + time * speed + lane * 34) % flowSpan) - 45
+        const segLen = lane === 0 ? 44 : 32
+        const n0 = clamp(rawY / layout.height, 0, 1)
+        const n1 = clamp((rawY + segLen * 0.5) / layout.height, 0, 1)
+        const n2 = clamp((rawY + segLen) / layout.height, 0, 1)
+        const edgeFade = Math.sin(clamp(rawY / layout.height, 0, 1) * Math.PI)
+        const xOff = lane * (riverW * 0.075)
+
+        const x0 = riverCenterXAt(n0) + xOff
+        const x1 = riverCenterXAt(n1) + xOff + Math.sin(time * 2.4 + i + lane) * 3
+        const x2 = riverCenterXAt(n2) + xOff
+
+        // Soft aqua current swell
+        ctx.strokeStyle = `rgba(182, 236, 250, ${0.28 * edgeFade})`
+        ctx.lineWidth = lane === 0 ? 5.2 : 3.6
+        ctx.beginPath()
+        ctx.moveTo(x0, layout.y + rawY)
+        ctx.quadraticCurveTo(x1, layout.y + rawY + segLen * 0.5, x2, layout.y + rawY + segLen)
+        ctx.stroke()
+
+        // Crisp painted white foam streak along the crest
+        ctx.strokeStyle = `rgba(255, 255, 250, ${0.52 * edgeFade})`
+        ctx.lineWidth = lane === 0 ? 2.1 : 1.5
+        ctx.beginPath()
+        ctx.moveTo(x0, layout.y + rawY + 3)
+        ctx.quadraticCurveTo(x1, layout.y + rawY + segLen * 0.5, x2, layout.y + rawY + segLen - 4)
+        ctx.stroke()
+      }
+    }
+
+    // 2. Gentle curved water-wave chevrons & sunlit glints drifting down the brook
+    for (let i = 0; i < 9; i++) {
+      const flowY = ((i * (flowSpan / 9) + time * 42) % flowSpan) - 30
+      const normY = clamp(flowY / layout.height, 0, 1)
+      const rx = riverCenterXAt(normY) + Math.sin(time * 2.0 + i * 1.9) * (riverW * 0.09)
+      const tw = 0.35 + 0.65 * Math.sin(time * 3.8 + i * 1.7)
+      ctx.strokeStyle = `rgba(255, 255, 245, ${0.54 * tw})`
+      ctx.lineWidth = 1.8
       ctx.beginPath()
-      ctx.ellipse(rx, layout.y + flowY, 3.5, 1.5, 0, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.moveTo(rx - 6.5, layout.y + flowY)
+      ctx.quadraticCurveTo(rx, layout.y + flowY + 3.2, rx + 6.5, layout.y + flowY)
+      ctx.stroke()
+    }
+
+    // 3. Subtle pulsing ripples around submerged pebbles
+    for (let p = 0; p < 3; p++) {
+      const py = layout.y + layout.height * (0.22 + p * 0.28)
+      const px = riverCenterXAt(0.22 + p * 0.28) + (p % 2 === 0 ? -5 : 6)
+      const phase = (time * 0.65 + p * 0.33) % 1
+      ctx.strokeStyle = `rgba(255, 255, 248, ${(1 - phase) * 0.42})`
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.ellipse(px, py, 4 + phase * 11, 2.5 + phase * 6.5, 0, 0, Math.PI * 2)
+      ctx.stroke()
     }
 
     ctx.restore()
