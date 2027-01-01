@@ -212,11 +212,13 @@ export function Home() {
             <h1
               lang="he"
               dir="rtl"
-              className="font-[Heebo] text-[2.6rem] leading-none font-black tracking-tight text-[#fffdf6] sm:text-5xl md:text-[3.4rem]"
+              className="text-[2.7rem] leading-none tracking-[0.015em] text-[#fffdf6] sm:text-5xl md:text-[3.5rem]"
               style={{
-                WebkitTextStroke: '1.2px rgba(102, 56, 14, 0.52)',
+                fontFamily: "'Secular One', Heebo, sans-serif",
+                paintOrder: 'stroke fill',
+                WebkitTextStroke: '3.2px rgba(102, 56, 14, 0.74)',
                 textShadow:
-                  '0 3px 0 rgba(102, 56, 14, 0.68), 0 8px 24px rgba(72, 38, 8, 0.5), 0 0 28px rgba(255, 228, 130, 0.72)',
+                  '0 3px 0 rgba(102, 56, 14, 0.68), 0 8px 24px rgba(72, 38, 8, 0.48), 0 0 28px rgba(255, 228, 130, 0.72)',
               }}
             >
               שַׁעֲשֻׁעָי
