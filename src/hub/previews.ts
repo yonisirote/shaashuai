@@ -671,7 +671,7 @@ export function drawRegalimPreview(
   drawRegelBackdrop(ctx, bounds, 'pesach', rImgs, time, 0)
   drawVillageAnchor(ctx, layout, 'pesach', rImgs, variant.villages[0].row, true, time, false)
   drawJerusalemAnchor(ctx, layout, 'pesach', rImgs, variant.jerusalem.row, 0.85, 1, 1, time, true)
-  drawBoardFrame(ctx, layout, 'pesach', variant, time)
+  drawBoardFrame(ctx, layout, 'pesach', variant, rImgs, time)
 
   for (const tile of solvedGrid) {
     drawPuzzleTile(ctx, {

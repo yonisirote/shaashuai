@@ -1,5 +1,4 @@
 import {
-  INK_SOFT,
   clamp,
   createOffscreenCache,
   drawBackdrop,
@@ -28,6 +27,9 @@ import scenicVineyardUrl from '../../assets/art/regalim/scenic-vineyard.webp'
 import pilgrimPesachUrl from '../../assets/art/regalim/pilgrim-pesach.webp'
 import pilgrimShavuotUrl from '../../assets/art/regalim/pilgrim-shavuot.webp'
 import pilgrimSukkotUrl from '../../assets/art/regalim/pilgrim-sukkot.webp'
+import texCobbleUrl from '../../assets/art/regalim/tex-cobble.webp'
+import roadBridgeUrl from '../../assets/art/regalim/road-bridge.webp'
+import riverStripUrl from '../../assets/art/regalim/river-strip.webp'
 import {
   DIR_E,
   DIR_N,
@@ -56,6 +58,9 @@ export const REGALIM_ART_SOURCES = {
   'pilgrim-pesach': pilgrimPesachUrl,
   'pilgrim-shavuot': pilgrimShavuotUrl,
   'pilgrim-sukkot': pilgrimSukkotUrl,
+  cobble: texCobbleUrl,
+  bridge: roadBridgeUrl,
+  river: riverStripUrl,
 } as const
 
 export type RegalimImages = Partial<Record<keyof typeof REGALIM_ART_SOURCES, HTMLImageElement>>
@@ -71,9 +76,9 @@ export interface BoardLayout {
 }
 
 /**
- * Balanced, breathable central puzzle map: still the main hero of the screen
- * (~760-790px wide, ~475-540px tall) while leaving generous ~240-260px side
- * margins for the village cottage(s), pilgrims, and Beit HaMikdash plus open sky.
+ * Balanced, breathable central puzzle map: main hero of the screen
+ * (~756-790px wide, ~474-540px tall) with generous ~243-264px side shoulders
+ * for the village cottage(s), pilgrims, and Beit HaMikdash plus open sky above.
  */
 export function computeBoardLayout(cols: number, rows: number): BoardLayout {
   const maxW = 790
@@ -189,13 +194,7 @@ interface SeasonPalette {
   tileWash: string
   tileWashLit: string
   tileInk: string
-  stoneTones: readonly [string, string, string]
-  stoneMortar: string
-  stoneLitTones: readonly [string, string, string]
-  stoneLitMortar: string
   vergeTint: string
-  tuftColor: string
-  flowerColor: string
   bannerPrimary: string
   bannerSecondary: string
 }
@@ -205,17 +204,11 @@ const PALETTES: Record<RegelId, SeasonPalette> = {
     fallbackTop: '#8cc7e8',
     fallbackBottom: '#6a9d56',
     sunBeamRgb: '255, 245, 200',
-    mapWash: 'rgba(255, 250, 234, 0.22)',
-    tileWash: 'rgba(252, 248, 232, 0.34)',
-    tileWashLit: 'rgba(255, 247, 214, 0.5)',
-    tileInk: 'rgba(92, 68, 42, 0.34)',
-    stoneTones: ['#e4dac8', '#d7cbb5', '#cbc0aa'],
-    stoneMortar: '#a99a82',
-    stoneLitTones: ['#fbf0cc', '#f3dca0', '#e8c87d'],
-    stoneLitMortar: '#c49642',
-    vergeTint: 'rgba(104, 134, 72, 0.32)',
-    tuftColor: '#5c8444',
-    flowerColor: '#df5544',
+    mapWash: 'rgba(255, 250, 234, 0.2)',
+    tileWash: 'rgba(252, 248, 232, 0.28)',
+    tileWashLit: 'rgba(255, 247, 214, 0.44)',
+    tileInk: 'rgba(92, 68, 42, 0.3)',
+    vergeTint: 'rgba(92, 122, 62, 0.3)',
     bannerPrimary: '#2f8e68',
     bannerSecondary: '#f2bf49',
   },
@@ -223,17 +216,11 @@ const PALETTES: Record<RegelId, SeasonPalette> = {
     fallbackTop: '#6ab2dc',
     fallbackBottom: '#c29e4c',
     sunBeamRgb: '255, 226, 152',
-    mapWash: 'rgba(255, 247, 224, 0.22)',
-    tileWash: 'rgba(255, 247, 224, 0.34)',
-    tileWashLit: 'rgba(255, 243, 204, 0.52)',
-    tileInk: 'rgba(104, 74, 38, 0.36)',
-    stoneTones: ['#e5d9c2', '#d7c8ac', '#c8b89b'],
-    stoneMortar: '#a59172',
-    stoneLitTones: ['#fcf0c8', '#f5da94', '#eac470'],
-    stoneLitMortar: '#c08b32',
-    vergeTint: 'rgba(166, 134, 62, 0.28)',
-    tuftColor: '#9b7b35',
-    flowerColor: '#5878cc',
+    mapWash: 'rgba(255, 247, 224, 0.2)',
+    tileWash: 'rgba(255, 247, 224, 0.28)',
+    tileWashLit: 'rgba(255, 243, 204, 0.46)',
+    tileInk: 'rgba(104, 74, 38, 0.32)',
+    vergeTint: 'rgba(156, 122, 54, 0.28)',
     bannerPrimary: '#7c3aed',
     bannerSecondary: '#f5b832',
   },
@@ -241,367 +228,172 @@ const PALETTES: Record<RegelId, SeasonPalette> = {
     fallbackTop: '#cb8869',
     fallbackBottom: '#7c6b42',
     sunBeamRgb: '255, 206, 138',
-    mapWash: 'rgba(252, 240, 218, 0.2)',
-    tileWash: 'rgba(250, 240, 220, 0.32)',
-    tileWashLit: 'rgba(255, 242, 206, 0.5)',
-    tileInk: 'rgba(86, 58, 34, 0.38)',
-    stoneTones: ['#dfd4c4', '#d1c3b0', '#c4b49f'],
-    stoneMortar: '#9a8974',
-    stoneLitTones: ['#faeac2', '#f2d38a', '#e6bc68'],
-    stoneLitMortar: '#b97e2a',
-    vergeTint: 'rgba(122, 108, 66, 0.28)',
-    tuftColor: '#6d7c48',
-    flowerColor: '#d46828',
+    mapWash: 'rgba(252, 240, 218, 0.18)',
+    tileWash: 'rgba(250, 240, 220, 0.26)',
+    tileWashLit: 'rgba(255, 242, 206, 0.44)',
+    tileInk: 'rgba(86, 58, 34, 0.34)',
+    vergeTint: 'rgba(116, 102, 60, 0.28)',
     bannerPrimary: '#d97706',
     bannerSecondary: '#16a34a',
   },
 }
 
-/* ------------------------------------------- Offscreen Painterly Road Cache */
+/* ------------------------------------ Watercolor Texture Road & Bridge Cache */
 
 const roadTileCache = new Map<string, OffscreenCache>()
 
-/**
- * Draws an organic hand-sketched limestone flagstone with slight natural
- * irregularity, watercolor pigment wash, and delicate sepia-ink outline —
- * matching the exact stone paths in jerusalem-gate.webp & village-house.webp.
- */
-function drawOrganicFlagstone(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  ang: number,
-  len: number,
-  wid: number,
-  fill: string,
-  inkColor: string,
-  rng: () => number,
-): void {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.rotate(ang + (rng() - 0.5) * 0.08)
-
-  const hw = len * 0.5
-  const hh = wid * 0.5
-  const j = () => (rng() - 0.5) * Math.min(len, wid) * 0.14
-
-  const p0x = -hw + j(), p0y = -hh + j()
-  const p1x = hw + j(), p1y = -hh + j()
-  const p2x = hw + j(), p2y = hh + j()
-  const p3x = -hw + j(), p3y = hh + j()
-
-  ctx.beginPath()
-  ctx.moveTo(lerp(p3x, p0x, 0.72), lerp(p3y, p0y, 0.72))
-  ctx.quadraticCurveTo(p0x, p0y, lerp(p0x, p1x, 0.28), lerp(p0y, p1y, 0.28))
-  ctx.lineTo(lerp(p0x, p1x, 0.72), lerp(p0y, p1y, 0.72))
-  ctx.quadraticCurveTo(p1x, p1y, lerp(p1x, p2x, 0.28), lerp(p1y, p2y, 0.28))
-  ctx.lineTo(lerp(p1x, p2x, 0.72), lerp(p1y, p2y, 0.72))
-  ctx.quadraticCurveTo(p2x, p2y, lerp(p2x, p3x, 0.28), lerp(p2y, p3y, 0.28))
-  ctx.lineTo(lerp(p2x, p3x, 0.72), lerp(p2y, p3y, 0.72))
-  ctx.quadraticCurveTo(p3x, p3y, lerp(p3x, p0x, 0.28), lerp(p3y, p0y, 0.28))
-  ctx.closePath()
-
-  ctx.fillStyle = fill
-  ctx.fill()
-
-  // Warm sunlit watercolor highlight along upper-left edge of stone
-  ctx.fillStyle = 'rgba(255, 252, 240, 0.34)'
-  ctx.beginPath()
-  ctx.ellipse(-hw * 0.14, -hh * 0.28, hw * 0.56, hh * 0.32, -0.1, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Subtle watercolor pigment grain speck
-  ctx.fillStyle = 'rgba(110, 82, 52, 0.14)'
-  ctx.beginPath()
-  ctx.arc((rng() - 0.5) * hw, (rng() - 0.5) * hh, 1.1 + rng() * 1.1, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Delicate brown pen-and-ink outline
-  ctx.strokeStyle = inkColor
-  ctx.lineWidth = 1.35
-  ctx.lineJoin = 'round'
-  ctx.stroke()
-
-  ctx.restore()
+function isImgReady(img?: HTMLImageElement): img is HTMLImageElement {
+  return Boolean(img && img.complete && img.naturalWidth > 0)
 }
 
-function paintHandInkedCobbles(
-  ctx: CanvasRenderingContext2D,
-  kind: TileKind,
-  s: number,
-  pal: SeasonPalette,
-  connected: boolean,
-  bridge: boolean,
-): void {
-  const half = s * 0.5
-  const roadW = s * 0.35
-  const vergeW = roadW + 13
-  const tones = connected ? pal.stoneLitTones : pal.stoneTones
-  const mortar = connected ? pal.stoneLitMortar : pal.stoneMortar
-  const ink = connected ? 'rgba(124, 78, 22, 0.56)' : 'rgba(84, 62, 42, 0.52)'
-
-  const traceCenterline = () => {
-    ctx.beginPath()
-    if (kind === 'straight') {
-      ctx.moveTo(-half - 4, 0)
-      ctx.lineTo(half + 4, 0)
-    } else if (kind === 'elbow') {
-      ctx.arc(half, -half, half, Math.PI * 0.5, Math.PI)
-    } else if (kind === 'tee') {
-      ctx.moveTo(-half - 4, 0)
-      ctx.lineTo(half + 4, 0)
-      ctx.moveTo(0, 0)
-      ctx.lineTo(0, -half - 4)
-    } else if (kind === 'cross') {
-      ctx.moveTo(-half - 4, 0)
-      ctx.lineTo(half + 4, 0)
-      ctx.moveTo(0, -half - 4)
-      ctx.lineTo(0, half + 4)
-    }
-  }
-
-  ctx.lineCap = 'butt'
-  ctx.lineJoin = 'round'
-
-  // 1. Soft painterly earthy verge wash so the stone path settles naturally into the hills
-  ctx.strokeStyle = pal.vergeTint
-  ctx.lineWidth = vergeW + 8
-  traceCenterline()
-  ctx.stroke()
-
-  // 2. Warm sandy mortar bed beneath the flagstones
-  ctx.strokeStyle = mortar
-  ctx.lineWidth = roadW + 7
-  traceCenterline()
-  ctx.stroke()
-
-  ctx.strokeStyle = tones[1]
-  ctx.lineWidth = roadW + 1
-  traceCenterline()
-  ctx.stroke()
-
-  // 3. Hand-laid irregular Jerusalem flagstones!
-  const rng = mulberry32(
-    (kind === 'straight' ? 17 : kind === 'elbow' ? 31 : kind === 'tee' ? 47 : 61) +
-      (connected ? 100 : 0),
-  )
-
-  const paintStraightStones = (x1: number, y1: number, x2: number, y2: number) => {
-    const dx = x2 - x1
-    const dy = y2 - y1
-    const dist = Math.hypot(dx, dy)
-    const ang = Math.atan2(dy, dx)
-    const steps = Math.max(3, Math.round(dist / (s * 0.19)))
-    const stepLen = dist / steps
-    const laneOff = roadW * 0.23
-    const nx = -dy / dist
-    const ny = dx / dist
-
-    for (let i = 0; i < steps; i++) {
-      const t = (i + 0.5) / steps
-      const cx = lerp(x1, x2, t)
-      const cy = lerp(y1, y2, t)
-      const stagger = i % 2 === 0 ? 0.12 : -0.12
-      const wStone = roadW * 0.43
-
-      drawOrganicFlagstone(
-        ctx,
-        cx + nx * laneOff + Math.cos(ang) * stepLen * stagger,
-        cy + ny * laneOff + Math.sin(ang) * stepLen * stagger,
-        ang,
-        stepLen * (0.86 + rng() * 0.12),
-        wStone,
-        tones[Math.floor(rng() * tones.length)],
-        ink,
-        rng,
-      )
-      drawOrganicFlagstone(
-        ctx,
-        cx - nx * laneOff - Math.cos(ang) * stepLen * stagger,
-        cy - ny * laneOff - Math.sin(ang) * stepLen * stagger,
-        ang,
-        stepLen * (0.86 + rng() * 0.12),
-        wStone,
-        tones[Math.floor(rng() * tones.length)],
-        ink,
-        rng,
-      )
-    }
-  }
-
+function traceRoadCenterline(ctx: CanvasRenderingContext2D, kind: TileKind, half: number): void {
+  ctx.beginPath()
   if (kind === 'straight') {
-    paintStraightStones(-half + 3, 0, half - 3, 0)
+    ctx.moveTo(-half - 4, 0)
+    ctx.lineTo(half + 4, 0)
   } else if (kind === 'elbow') {
-    const count = 5
-    const rOuter = half + roadW * 0.22
-    const rInner = half - roadW * 0.22
-    for (let i = 0; i < count; i++) {
-      const a = Math.PI * 0.5 + ((i + 0.5) / count) * (Math.PI * 0.5)
-      const tang = a + Math.PI * 0.5
-      drawOrganicFlagstone(
-        ctx,
-        half + Math.cos(a) * rOuter,
-        -half + Math.sin(a) * rOuter,
-        tang,
-        ((Math.PI * 0.5 * rOuter) / count) * 0.88,
-        roadW * 0.42,
-        tones[Math.floor(rng() * tones.length)],
-        ink,
-        rng,
-      )
-      drawOrganicFlagstone(
-        ctx,
-        half + Math.cos(a) * rInner,
-        -half + Math.sin(a) * rInner,
-        tang,
-        ((Math.PI * 0.5 * rInner) / count) * 0.86,
-        roadW * 0.4,
-        tones[Math.floor(rng() * tones.length)],
-        ink,
-        rng,
-      )
-    }
+    ctx.arc(half, -half, half, Math.PI * 0.5, Math.PI)
   } else if (kind === 'tee') {
-    paintStraightStones(-half + 3, 0, half - 3, 0)
-    paintStraightStones(0, -roadW * 0.16, 0, -half + 3)
+    ctx.moveTo(-half - 4, 0)
+    ctx.lineTo(half + 4, 0)
+    ctx.moveTo(0, 0)
+    ctx.lineTo(0, -half - 4)
   } else if (kind === 'cross') {
-    paintStraightStones(-half + 3, 0, half - 3, 0)
-    paintStraightStones(0, -half + 3, 0, half - 3)
-  }
-
-  // 4. Delicate hand-inked outer curb strokes
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 1.6
-  if (kind === 'straight') {
-    ctx.beginPath()
-    ctx.moveTo(-half - 2, -roadW * 0.5 - 3.5)
-    ctx.lineTo(half + 2, -roadW * 0.5 - 3.5)
-    ctx.moveTo(-half - 2, roadW * 0.5 + 3.5)
-    ctx.lineTo(half + 2, roadW * 0.5 + 3.5)
-    ctx.stroke()
-  } else if (kind === 'elbow') {
-    ctx.beginPath()
-    ctx.arc(half, -half, half + roadW * 0.5 + 3.5, Math.PI * 0.5, Math.PI)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.arc(half, -half, half - roadW * 0.5 - 3.5, Math.PI * 0.5, Math.PI)
-    ctx.stroke()
-  }
-
-  // 5. Soft sunlit golden wash down the center of connected roads
-  if (connected) {
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
-    ctx.strokeStyle = 'rgba(255, 240, 175, 0.28)'
-    ctx.lineWidth = roadW * 0.62
-    traceCenterline()
-    ctx.stroke()
-    ctx.restore()
-  }
-
-  // 6. Hand-inked Herodian stone bridge parapets on bridge tiles
-  if (bridge && kind === 'straight') {
-    const railY = roadW * 0.5 + 6
-    const drawParapet = (y: number) => {
-      const rw = s * 0.78
-      const rh = 11
-      const rx = -rw * 0.5
-      ctx.fillStyle = 'rgba(62, 42, 22, 0.24)'
-      roundRectPath(ctx, rx + 2, y - rh * 0.5 + 3, rw, rh, 3.5)
-      ctx.fill()
-
-      const blocks = 5
-      const bw = rw / blocks
-      for (let b = 0; b < blocks; b++) {
-        drawOrganicFlagstone(
-          ctx,
-          rx + (b + 0.5) * bw,
-          y,
-          0,
-          bw * 0.96,
-          rh,
-          connected ? '#faecc2' : '#ebe2d0',
-          INK_SOFT,
-          rng,
-        )
-      }
-      for (const px of [rx - 1, rx + rw - 11]) {
-        ctx.fillStyle = connected ? '#fff3cf' : '#f2ead9'
-        roundRectPath(ctx, px, y - rh * 0.68, 12, rh * 1.36, 3)
-        ctx.fill()
-        ctx.strokeStyle = INK_SOFT
-        ctx.lineWidth = 1.6
-        ctx.stroke()
-      }
-    }
-    drawParapet(-railY)
-    drawParapet(railY)
-  }
-
-  // 7. Delicate hand-sketched watercolor grass & blossom tufts beside the stones
-  if (!bridge) {
-    const drawTuft = (tx: number, ty: number, withFlower: boolean) => {
-      ctx.save()
-      ctx.translate(tx, ty)
-      ctx.strokeStyle = pal.tuftColor
-      ctx.lineWidth = 1.7
-      ctx.lineCap = 'round'
-      for (const [dx, dy] of [[-5, -7], [0, -10], [5, -6]]) {
-        ctx.beginPath()
-        ctx.moveTo(0, 2)
-        ctx.quadraticCurveTo(dx * 0.4, dy * 0.5, dx, dy)
-        ctx.stroke()
-      }
-      if (withFlower) {
-        ctx.fillStyle = pal.flowerColor
-        ctx.beginPath()
-        ctx.arc(3.5, -8.5, 3, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = '#fff9df'
-        ctx.beginPath()
-        ctx.arc(-3.5, -6.5, 2.3, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      ctx.restore()
-    }
-
-    if (kind === 'straight') {
-      drawTuft(-half * 0.48, -half * 0.58, true)
-      drawTuft(half * 0.46, half * 0.62, false)
-    } else if (kind === 'elbow') {
-      drawTuft(-half * 0.46, half * 0.48, true)
-      drawTuft(-half * 0.62, -half * 0.3, false)
-    }
+    ctx.moveTo(-half - 4, 0)
+    ctx.lineTo(half + 4, 0)
+    ctx.moveTo(0, -half - 4)
+    ctx.lineTo(0, half + 4)
   }
 }
 
+/**
+ * Builds a high-DPI cached road or stone-bridge tile using our real generated
+ * hand-painted watercolor cobblestone texture (`tex-cobble.webp`) and overhead
+ * carved stone bridge illustration (`road-bridge.webp`).
+ */
 function getRoadOverlayCache(
   regel: RegelId,
   kind: TileKind,
   connected: boolean,
   bridge: boolean,
   tileSize: number,
+  images: RegalimImages,
 ): OffscreenCache {
-  const key = `v2:${regel}:${kind}:${connected ? 1 : 0}:${bridge ? 1 : 0}:${tileSize}`
+  const cobbleImg = isImgReady(images.cobble) ? images.cobble : null
+  const bridgeImg = isImgReady(images.bridge) ? images.bridge : null
+  const artTag = bridge ? (bridgeImg ? 'b1' : 'b0') : cobbleImg ? 'c1' : 'c0'
+  const key = `v4:${artTag}:${regel}:${kind}:${connected ? 1 : 0}:${bridge ? 1 : 0}:${tileSize}`
   const existing = roadTileCache.get(key)
   if (existing) return existing
 
   const pal = PALETTES[regel]
   const pixelScale = tileSize >= 150 ? 1.5 : 2
+
   const cache = createOffscreenCache(
     tileSize,
     tileSize,
     (ctx, w, h) => {
+      const half = tileSize * 0.5
+      const roadW = tileSize * 0.38
       ctx.translate(w * 0.5, h * 0.5)
-      paintHandInkedCobbles(ctx, kind, tileSize, pal, connected, bridge)
+
+      // 1. Real hand-painted overhead limestone bridge sprite!
+      if (bridge && kind === 'straight' && bridgeImg) {
+        const bw = tileSize + 4
+        const bh = tileSize * 0.54
+
+        // Soft cast shadow onto the flowing watercolor river beneath
+        ctx.fillStyle = 'rgba(34, 26, 16, 0.3)'
+        roundRectPath(ctx, -bw * 0.5, -bh * 0.45 + 6, bw, bh * 0.94, 6)
+        ctx.fill()
+
+        // Draw real painted limestone bridge
+        ctx.drawImage(bridgeImg, -bw * 0.5, -bh * 0.5, bw, bh)
+
+        // Glaze unconnected (shaded cool stone) vs connected (warm golden sunlit stone)
+        ctx.save()
+        ctx.globalCompositeOperation = 'source-atop'
+        if (connected) {
+          ctx.fillStyle = 'rgba(255, 206, 78, 0.28)'
+          ctx.fillRect(-half - 4, -half - 4, tileSize + 8, tileSize + 8)
+        } else {
+          ctx.fillStyle = 'rgba(84, 98, 118, 0.26)'
+          ctx.fillRect(-half - 4, -half - 4, tileSize + 8, tileSize + 8)
+        }
+        ctx.restore()
+        return
+      }
+
+      // 2. Real hand-painted Jerusalem cobblestone road masked cleanly to exact tile geometry!
+      ctx.lineCap = 'butt'
+      ctx.lineJoin = 'round'
+
+      // Draw exact road mask shape
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = roadW
+      traceRoadCenterline(ctx, kind, half)
+      ctx.stroke()
+
+      // Composite real hand-painted cobblestone watercolor texture inside the road mask
+      ctx.save()
+      ctx.globalCompositeOperation = 'source-in'
+      if (cobbleImg) {
+        // Scale cobble texture so flagstones feel right-sized across all grid densities
+        const texScale = tileSize * 1.15
+        ctx.drawImage(cobbleImg, -texScale * 0.5, -texScale * 0.5, texScale, texScale)
+      } else {
+        ctx.fillStyle = connected ? '#f2d994' : '#d8cebc'
+        ctx.fillRect(-half, -half, tileSize, tileSize)
+      }
+
+      // Sunlit golden watercolor glaze when connected, shaded cool-stone wash when unconnected
+      ctx.globalCompositeOperation = 'source-atop'
+      if (connected) {
+        ctx.fillStyle = 'rgba(255, 204, 72, 0.34)'
+        ctx.fillRect(-half, -half, tileSize, tileSize)
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = 'rgba(255, 246, 200, 0.26)'
+        ctx.lineWidth = roadW * 0.55
+        traceRoadCenterline(ctx, kind, half)
+        ctx.stroke()
+      } else {
+        ctx.fillStyle = 'rgba(86, 100, 120, 0.28)'
+        ctx.fillRect(-half, -half, tileSize, tileSize)
+      }
+      ctx.restore()
+
+      // Paint delicate sepia-ink stone curb & soft watercolor verge underneath the road!
+      ctx.save()
+      ctx.globalCompositeOperation = 'destination-over'
+
+      // Crisp warm brown-ink curb outline matching Shaashuai pen-and-ink style
+      ctx.strokeStyle = connected ? 'rgba(138, 86, 24, 0.72)' : 'rgba(82, 62, 42, 0.65)'
+      ctx.lineWidth = roadW + 5.5
+      traceRoadCenterline(ctx, kind, half)
+      ctx.stroke()
+
+      // Soft warm sand curb bevel
+      ctx.strokeStyle = connected ? 'rgba(244, 212, 134, 0.75)' : 'rgba(210, 198, 178, 0.68)'
+      ctx.lineWidth = roadW + 9
+      traceRoadCenterline(ctx, kind, half)
+      ctx.stroke()
+
+      // Grounding watercolor verge wash blending road into the hillside
+      ctx.strokeStyle = pal.vergeTint
+      ctx.lineWidth = roadW + 17
+      traceRoadCenterline(ctx, kind, half)
+      ctx.stroke()
+
+      ctx.restore()
     },
     pixelScale,
   )
+
   roadTileCache.set(key, cache)
   return cache
 }
 
-/** Draws a short matching hand-inked stone stub connecting village/Jerusalem to the board. */
+/** Draws a short road stub textured with the exact same hand-painted watercolor cobblestones. */
 function drawFlagstoneStub(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -609,33 +401,36 @@ function drawFlagstoneStub(
   w: number,
   h: number,
   pal: SeasonPalette,
+  images: RegalimImages,
   lit: boolean,
-  seed: number,
 ): void {
-  const tones = lit ? pal.stoneLitTones : pal.stoneTones
-  const mortar = lit ? pal.stoneLitMortar : pal.stoneMortar
-  const ink = lit ? 'rgba(124, 78, 22, 0.56)' : 'rgba(84, 62, 42, 0.52)'
-  const rng = mulberry32(seed)
+  const cobbleImg = isImgReady(images.cobble) ? images.cobble : null
 
   ctx.save()
+  // Grounding watercolor verge
   ctx.fillStyle = pal.vergeTint
   roundRectPath(ctx, x - 4, y - h * 0.5 - 6, w + 8, h + 12, 10)
   ctx.fill()
 
-  ctx.fillStyle = mortar
-  roundRectPath(ctx, x, y - h * 0.5 - 3, w, h + 6, 7)
+  // Sepia ink curb border
+  ctx.fillStyle = lit ? 'rgba(138, 86, 24, 0.72)' : 'rgba(82, 62, 42, 0.65)'
+  roundRectPath(ctx, x - 1, y - h * 0.5 - 2.8, w + 2, h + 5.6, 6)
   ctx.fill()
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 1.6
-  ctx.stroke()
 
-  const cols = Math.max(2, Math.round(w / 24))
-  const cw = w / cols
-  for (let i = 0; i < cols; i++) {
-    const cx = x + (i + 0.5) * cw
-    drawOrganicFlagstone(ctx, cx, y - h * 0.22, 0, cw * 0.88, h * 0.43, tones[i % tones.length], ink, rng)
-    drawOrganicFlagstone(ctx, cx, y + h * 0.22, 0, cw * 0.88, h * 0.43, tones[(i + 1) % tones.length], ink, rng)
+  // Clipped real watercolor cobblestone fill
+  ctx.save()
+  roundRectPath(ctx, x, y - h * 0.5, w, h, 4)
+  ctx.clip()
+  if (cobbleImg) {
+    ctx.drawImage(cobbleImg, x - 12, y - 80, 160, 160)
+  } else {
+    ctx.fillStyle = lit ? '#f2d994' : '#d8cebc'
+    ctx.fillRect(x, y - h * 0.5, w, h)
   }
+  ctx.fillStyle = lit ? 'rgba(255, 204, 72, 0.34)' : 'rgba(86, 100, 120, 0.28)'
+  ctx.fillRect(x, y - h * 0.5, w, h)
+  ctx.restore()
+
   ctx.restore()
 }
 
@@ -654,7 +449,7 @@ export function drawRegelBackdrop(
     regel === 'pesach' ? 'bg-pesach' : regel === 'shavuot' ? 'bg-shavuot' : 'bg-sukkot'
   const bgImg = images[bgKey]
 
-  if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+  if (isImgReady(bgImg)) {
     drawBackdrop(ctx, bgImg, bounds)
   } else {
     const g = ctx.createLinearGradient(0, bounds.minY, 0, bounds.maxY)
@@ -709,13 +504,12 @@ export function drawVillageAnchor(
 ): void {
   const pal = PALETTES[regel]
   const edge = tileEdgePoint(layout, villageRow, 0, DIR_W)
-  const roadW = layout.tileSize * 0.35
+  const roadW = layout.tileSize * 0.38
   const stubLen = compact ? 92 : 108
 
   ctx.save()
 
-  // Matching hand-inked flagstone entry stub
-  drawFlagstoneStub(ctx, edge.x - stubLen, edge.y, stubLen + 4, roadW, pal, connectedStart, 71 + villageRow * 13)
+  drawFlagstoneStub(ctx, edge.x - stubLen, edge.y, stubLen + 4, roadW, pal, images, connectedStart)
 
   if (connectedStart) {
     drawSpriteGlow(ctx, edge.x - 10, edge.y, 44, 'gold', 0.38)
@@ -733,12 +527,11 @@ export function drawVillageAnchor(
     ctx.stroke()
   }
 
-  // Spaciously positioned watercolor village cottage nestled on the left hillside
   const houseH = compact ? 124 : 158
   const houseX = Math.max(houseH * 0.54, edge.x - (compact ? 148 : 154))
   const houseY = edge.y + (compact ? 12 : 16)
 
-  if (images.village && images.village.complete && images.village.naturalWidth > 0) {
+  if (isImgReady(images.village)) {
     drawSprite(ctx, images.village, houseX, houseY, {
       h: houseH,
       anchorX: 0.5,
@@ -767,19 +560,17 @@ export function drawJerusalemAnchor(
 ): void {
   const pal = PALETTES[regel]
   const edge = tileEdgePoint(layout, jerusalemRow, layout.cols - 1, DIR_E)
-  const roadW = layout.tileSize * 0.35
+  const roadW = layout.tileSize * 0.38
   const allLit = litCount >= totalVillages
 
   ctx.save()
 
-  // Hand-inked flagstone pathway leading straight into the Jerusalem gate steps
-  drawFlagstoneStub(ctx, edge.x - 4, edge.y, 108, roadW, pal, allLit, 137 + jerusalemRow * 17)
+  drawFlagstoneStub(ctx, edge.x - 4, edge.y, 108, roadW, pal, images, allLit)
 
   const spriteH = 262
   const gateCenterX = Math.min(1280 - spriteH * 0.48, edge.x + 134)
   const gateCenterY = clamp(edge.y - 26, 210, 510)
 
-  // Warm radiant glow behind the Beit HaMikdash
   drawSpriteGlow(
     ctx,
     gateCenterX,
@@ -789,7 +580,7 @@ export function drawJerusalemAnchor(
     allLit ? 0.52 : 0.24,
   )
 
-  if (images.jerusalem && images.jerusalem.complete && images.jerusalem.naturalWidth > 0) {
+  if (isImgReady(images.jerusalem)) {
     drawSprite(ctx, images.jerusalem, gateCenterX, gateCenterY, {
       h: spriteH,
       anchorX: 0.48,
@@ -799,7 +590,6 @@ export function drawJerusalemAnchor(
     })
   }
 
-  // Radiant light pouring out of the open archway when solved
   if (gateOpen > 0.05) {
     drawSpriteGlow(
       ctx,
@@ -811,7 +601,6 @@ export function drawJerusalemAnchor(
     )
   }
 
-  // Glowing lantern halos right over the two wrought-iron lanterns flanking the gate
   const lanternLeftLit = litCount >= 1
   const lanternRightLit = litCount >= totalVillages
   if (lanternLeftLit) {
@@ -866,22 +655,14 @@ export function drawJerusalemAnchor(
   ctx.restore()
 }
 
-/* ------------------------------------------- Light Map Frame & River */
+/* ------------------------------------------- Light Map Frame & Watercolor River */
 
-/** Computes gentle organic river centerline x-offset at normalized vertical t in [0, 1]. */
-function riverCurveX(baseX: number, t: number, amp: number): number {
-  return baseX + Math.sin(t * Math.PI * 2.2 + 0.4) * amp
-}
-
-/**
- * Draws a light, breathable parchment-map outline (no heavy dark box!) and ONE
- * seamless, gently curving hand-painted watercolor river across the stream column.
- */
 export function drawBoardFrame(
   ctx: CanvasRenderingContext2D,
   layout: BoardLayout,
   regel: RegelId,
   variant: LevelVariant,
+  images: RegalimImages,
   time: number,
 ): void {
   const pal = PALETTES[regel]
@@ -889,7 +670,7 @@ export function drawBoardFrame(
 
   ctx.save()
 
-  // Soft, airy parchment-watercolor veil uniting the grid with the painted hillside
+  // Airy parchment-watercolor wash uniting the puzzle grid with the painted hillside
   ctx.fillStyle = pal.mapWash
   roundRectPath(
     ctx,
@@ -901,7 +682,7 @@ export function drawBoardFrame(
   )
   ctx.fill()
 
-  // Delicate double sepia-ink & cream storybook map hairline (zero bulky frame)
+  // Delicate double cream & sepia-ink storybook map hairline
   ctx.strokeStyle = 'rgba(255, 251, 238, 0.72)'
   ctx.lineWidth = 3.2
   roundRectPath(
@@ -914,7 +695,7 @@ export function drawBoardFrame(
   )
   ctx.stroke()
 
-  ctx.strokeStyle = 'rgba(98, 70, 42, 0.44)'
+  ctx.strokeStyle = 'rgba(98, 70, 42, 0.42)'
   ctx.lineWidth = 1.6
   roundRectPath(
     ctx,
@@ -926,73 +707,38 @@ export function drawBoardFrame(
   )
   ctx.stroke()
 
-  // ONE continuous, gently curving hand-painted watercolor river through the stream column
+  // Real hand-painted ink-and-watercolor brook flowing seamlessly through the stream column!
   if (variant.streamCells && variant.streamCells.length > 0) {
     const col = variant.streamCells[0][1]
-    const baseX = layout.x + (col + 0.5) * layout.tileSize
-    const streamW = layout.tileSize * 0.44
-    const amp = layout.tileSize * 0.06
+    const cx = layout.x + (col + 0.5) * layout.tileSize
+    const riverW = Math.min(layout.tileSize * 1.06, 174)
 
     ctx.save()
-    roundRectPath(ctx, layout.x - 2, layout.y - 2, layout.width + 4, layout.height + 4, 14)
+    roundRectPath(ctx, layout.x - 4, layout.y - 4, layout.width + 8, layout.height + 8, 15)
     ctx.clip()
 
-    const traceRiver = (extraWidth: number) => {
-      const steps = 28
-      ctx.beginPath()
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps
-        const py = layout.y - 8 + t * (layout.height + 16)
-        const px = riverCurveX(baseX, t, amp) - (streamW * 0.5 + extraWidth)
-        if (i === 0) ctx.moveTo(px, py)
-        else ctx.lineTo(px, py)
-      }
-      for (let i = steps; i >= 0; i--) {
-        const t = i / steps
-        const py = layout.y - 8 + t * (layout.height + 16)
-        const px = riverCurveX(baseX, t, amp) + (streamW * 0.5 + extraWidth)
-        ctx.lineTo(px, py)
-      }
-      ctx.closePath()
+    if (isImgReady(images.river)) {
+      ctx.drawImage(
+        images.river,
+        cx - riverW * 0.5,
+        layout.y - 8,
+        riverW,
+        layout.height + 16,
+      )
+    } else {
+      ctx.fillStyle = '#74c2de'
+      ctx.fillRect(cx - riverW * 0.28, layout.y - 6, riverW * 0.56, layout.height + 12)
     }
 
-    // Soft mossy sandy riverbank wash
-    ctx.fillStyle = 'rgba(138, 134, 92, 0.36)'
-    traceRiver(10)
-    ctx.fill()
-
-    ctx.fillStyle = 'rgba(186, 174, 134, 0.5)'
-    traceRiver(4)
-    ctx.fill()
-
-    // Watercolor river body
-    const waterG = ctx.createLinearGradient(baseX - streamW * 0.6, 0, baseX + streamW * 0.6, 0)
-    waterG.addColorStop(0, '#4f99bd')
-    waterG.addColorStop(0.32, '#7bc8e2')
-    waterG.addColorStop(0.68, '#8ed5ec')
-    waterG.addColorStop(1, '#4f99bd')
-    ctx.fillStyle = waterG
-    traceRiver(0)
-    ctx.fill()
-
-    // Delicate sepia-ink shoreline strokes
-    ctx.strokeStyle = 'rgba(84, 68, 48, 0.45)'
-    ctx.lineWidth = 1.5
-    traceRiver(0)
-    ctx.stroke()
-
-    // Gentle sunlit current shimmer lines gliding down the river
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)'
-    ctx.lineWidth = 2
-    ctx.lineCap = 'round'
-    for (let i = 0; i < 11; i++) {
-      const flowY = ((i * 54 + time * 30) % (layout.height + 24)) - 12
-      const t = clamp(flowY / layout.height, 0, 1)
-      const rx = riverCurveX(baseX, t, amp) + Math.sin(time * 2.2 + i * 1.3) * (streamW * 0.16)
+    // Gentle sunlit sparkles drifting down the painted water current
+    for (let i = 0; i < 8; i++) {
+      const flowY = ((i * 74 + time * 26) % (layout.height + 24)) - 12
+      const rx = cx + Math.sin(flowY * 0.025 + i) * (riverW * 0.1)
+      const tw = 0.4 + 0.6 * Math.sin(time * 3.2 + i * 1.7)
+      ctx.fillStyle = `rgba(255, 255, 245, ${0.42 * tw})`
       ctx.beginPath()
-      ctx.moveTo(rx - 6, layout.y + flowY)
-      ctx.quadraticCurveTo(rx, layout.y + flowY - 3, rx + 6, layout.y + flowY)
-      ctx.stroke()
+      ctx.ellipse(rx, layout.y + flowY, 3.5, 1.5, 0, 0, Math.PI * 2)
+      ctx.fill()
     }
 
     ctx.restore()
@@ -1003,67 +749,6 @@ export function drawBoardFrame(
 
 /* ------------------------------------------- Scenic Landmark Tiles */
 
-function drawRiverbankDetails(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  time: number,
-  seed: number,
-): void {
-  // Subtle mossy riverbank stones, swaying reeds & floating lily pad right on the river!
-  // Zero circular pond outline — the continuous river flows naturally right through!
-  const half = size * 0.5
-  const rng = mulberry32(seed)
-
-  // Two smooth mossy stones tucked along the riverbanks
-  const stones: Array<[number, number, number, number]> = [
-    [-half * 0.28, -half * 0.16, size * 0.08, size * 0.055],
-    [half * 0.27, half * 0.18, size * 0.075, size * 0.05],
-  ]
-  for (const [sx, sy, rx, ry] of stones) {
-    ctx.fillStyle = '#c8beaa'
-    ctx.strokeStyle = INK_SOFT
-    ctx.lineWidth = 1.3
-    ctx.beginPath()
-    ctx.ellipse(sx, sy, rx, ry, (rng() - 0.5) * 0.5, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-  }
-
-  // Swaying green reeds on the left/right banks
-  const sway = Math.sin(time * 2.2 + seed) * 2.8
-  ctx.strokeStyle = '#4e7c3e'
-  ctx.lineWidth = 2
-  ctx.lineCap = 'round'
-  for (const [bx, by] of [
-    [-half * 0.34, half * 0.28],
-    [-half * 0.28, half * 0.3],
-    [half * 0.32, -half * 0.12],
-    [half * 0.37, -half * 0.08],
-  ]) {
-    ctx.beginPath()
-    ctx.moveTo(bx, by)
-    ctx.quadraticCurveTo(bx + sway * 0.4, by - 12, bx + sway, by - 22)
-    ctx.stroke()
-  }
-
-  // Floating lily pad + tiny pink flower drifting gently in the current
-  const drift = Math.sin(time * 1.9 + seed) * 2.5
-  ctx.fillStyle = '#559b4e'
-  ctx.strokeStyle = '#335d2d'
-  ctx.lineWidth = 1.2
-  ctx.beginPath()
-  ctx.arc(drift, 4, size * 0.085, 0.35, Math.PI * 2 - 0.35)
-  ctx.lineTo(drift, 4)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
-
-  ctx.fillStyle = '#ffd0dc'
-  ctx.beginPath()
-  ctx.arc(drift + 1, 2, size * 0.032, 0, Math.PI * 2)
-  ctx.fill()
-}
-
 function drawScenicTileArt(
   ctx: CanvasRenderingContext2D,
   scenic: ScenicKind,
@@ -1072,13 +757,10 @@ function drawScenicTileArt(
   time: number,
   seed: number,
 ): void {
+  // River ('pond') cells stay completely open so the real painted watercolor river flows cleanly!
+  if (scenic === 'pond') return
+
   const half = size * 0.5
-
-  if (scenic === 'pond') {
-    drawRiverbankDetails(ctx, size, time, seed)
-    return
-  }
-
   const img =
     scenic === 'wildflowers'
       ? images.wildflowers
@@ -1090,7 +772,7 @@ function drawScenicTileArt(
             ? images.sukkah
             : images.olive
 
-  if (img && img.complete && img.naturalWidth > 0) {
+  if (isImgReady(img)) {
     const gentleSway =
       scenic === 'wheat' || scenic === 'wildflowers'
         ? Math.sin(time * 2.1 + seed) * 0.025
@@ -1140,10 +822,8 @@ export function drawPuzzleTile(ctx: CanvasRenderingContext2D, p: TileDrawParams)
     ctx.rotate(wobble)
     ctx.scale(scale, scale)
 
-    // River ('pond') cells stay completely transparent so the continuous river flows cleanly through!
-    // Other scenic landmarks sit directly on the open landscape with only a whisper-soft wash.
     if (tile.scenic !== 'pond') {
-      ctx.fillStyle = 'rgba(255, 250, 236, 0.12)'
+      ctx.fillStyle = 'rgba(255, 250, 236, 0.1)'
       roundRectPath(ctx, -half + inset, -half + inset, s - inset * 2, s - inset * 2, tileR)
       ctx.fill()
     }
@@ -1153,43 +833,41 @@ export function drawPuzzleTile(ctx: CanvasRenderingContext2D, p: TileDrawParams)
     return
   }
 
-  // Rotatable cobblestone road tile
+  // Rotatable watercolor cobblestone road or stone bridge tile
   ctx.scale(scale, scale)
 
-  // Soft warm hover/focus glow
   if (hovered || focused) {
-    ctx.fillStyle = 'rgba(255, 248, 208, 0.45)'
+    ctx.fillStyle = 'rgba(255, 248, 208, 0.44)'
     roundRectPath(ctx, -half + 1, -half + 1, s - 2, s - 2, tileR + 2)
     ctx.fill()
   }
 
-  // Translucent warm-parchment wash (except bridge tiles stay transparent over the flowing river!)
   if (!tile.bridge) {
     ctx.fillStyle = connected ? pal.tileWashLit : pal.tileWash
     roundRectPath(ctx, -half + inset, -half + inset, s - inset * 2, s - inset * 2, tileR)
     ctx.fill()
   } else {
-    ctx.fillStyle = connected ? 'rgba(255, 246, 210, 0.22)' : 'rgba(255, 250, 236, 0.1)'
+    ctx.fillStyle = connected ? 'rgba(255, 246, 210, 0.18)' : 'rgba(255, 250, 236, 0.06)'
     roundRectPath(ctx, -half + inset, -half + inset, s - inset * 2, s - inset * 2, tileR)
     ctx.fill()
   }
 
-  // Clipped painterly hand-inked cobblestones rotated smoothly by spring
+  // Clipped real watercolor cobblestones or overhead stone bridge rotated smoothly by spring
   ctx.save()
   roundRectPath(ctx, -half + inset, -half + inset, s - inset * 2, s - inset * 2, tileR)
   ctx.clip()
   ctx.rotate(angleRad)
-  const cachedRoad = getRoadOverlayCache(regel, tile.kind, connected, Boolean(tile.bridge), s)
+  const cachedRoad = getRoadOverlayCache(regel, tile.kind, connected, Boolean(tile.bridge), s, images)
   ctx.drawImage(cachedRoad.canvas, -half, -half, s, s)
   ctx.restore()
 
-  // Subtle hand-inked tile frame
+  // Delicate hand-inked tile frame
   ctx.strokeStyle = hovered || focused
     ? '#fff9dc'
     : connected
       ? 'rgba(235, 192, 92, 0.72)'
       : pal.tileInk
-  ctx.lineWidth = hovered || focused ? 3 : 1.5
+  ctx.lineWidth = hovered || focused ? 3 : 1.4
   roundRectPath(ctx, -half + inset, -half + inset, s - inset * 2, s - inset * 2, tileR)
   ctx.stroke()
 
@@ -1260,7 +938,7 @@ export function drawPilgrimGroup(
     drawSpriteGlow(ctx, x + (facingLeft ? -26 : 26), y - targetH * 0.22 + bob, 40, 'amber', 0.46)
   }
 
-  if (img && img.complete && img.naturalWidth > 0) {
+  if (isImgReady(img)) {
     drawSprite(ctx, img, x, y + bob, {
       h: targetH,
       anchorX: 0.5,

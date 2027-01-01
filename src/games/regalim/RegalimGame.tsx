@@ -628,8 +628,8 @@ export function RegalimGame() {
         s.phase !== 'playing',
       )
 
-      // 4. Dominant central carved stone board frame & flowing stream
-      drawBoardFrame(ctx, s.layout, s.regel, s.variant, t)
+      // 4. Airy parchment map border & real painted watercolor river
+      drawBoardFrame(ctx, s.layout, s.regel, s.variant, imgs, t)
 
       // 5. Hand-inked cobblestone road & illustrated scenic tiles
       for (let i = 0; i < s.grid.length; i++) {
