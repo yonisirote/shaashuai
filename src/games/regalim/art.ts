@@ -135,11 +135,12 @@ export function sampleProcessionPose(
   const t = clamp(progress, 0, 1)
   const village = variant.villages[villageIdx]
   const vEdge = tileEdgePoint(layout, village.row, village.col, DIR_W)
-  const vStart = { x: vEdge.x - 104, y: vEdge.y }
+  const compact = variant.villages.length > 1
+  const vStart = { x: vEdge.x - (compact ? 68 : 74), y: vEdge.y + 12 }
   const jEdge = tileEdgePoint(layout, variant.jerusalem.row, variant.jerusalem.col, DIR_E)
   const jEnd = { x: jEdge.x + 124, y: jEdge.y }
 
-  const leadW = 0.85
+  const leadW = 0.72
   const exitW = 0.95
   const totalW = leadW + path.length + exitW
   const u = t * totalW
@@ -151,7 +152,7 @@ export function sampleProcessionPose(
       y: lerp(vStart.y, vEdge.y, k),
       dx: 1,
       dy: 0,
-      alpha: clamp(k * 4.5, 0.3, 1),
+      alpha: 1,
     }
   }
 
@@ -162,7 +163,7 @@ export function sampleProcessionPose(
       y: lerp(jEdge.y, jEnd.y, k),
       dx: 1,
       dy: 0,
-      alpha: clamp(1 - Math.max(0, k - 0.56) / 0.44, 0, 1),
+      alpha: clamp(1 - Math.max(0, k - 0.62) / 0.38, 0, 1),
     }
   }
 

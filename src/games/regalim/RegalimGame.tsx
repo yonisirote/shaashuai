@@ -71,6 +71,7 @@ interface LevelSession {
   evalResult: ConnectivityResult
   phase: 'playing' | 'celebrating' | 'finale'
   celebrateStart: number
+  processionDuration: number
   musicPlayed: boolean
   nextStepSoundAt: number
   nextAmbientAt: number
@@ -85,7 +86,7 @@ interface LevelSession {
 }
 
 const BURST_LIFE = 1.15
-const PROCESSION_DURATION = 3.6
+const WALK_LEAD_DELAY = 0.25
 
 function makeSession(levelIdx: 0 | 1 | 2): LevelSession {
   const spec = REGALIM_LEVELS[levelIdx]
@@ -112,6 +113,7 @@ function makeSession(levelIdx: 0 | 1 | 2): LevelSession {
     evalResult,
     phase: 'playing',
     celebrateStart: 0,
+    processionDuration: 4.0,
     musicPlayed: false,
     nextStepSoundAt: 0,
     nextAmbientAt: 0,
@@ -213,7 +215,8 @@ export function RegalimGame() {
   )
   const [cursorPointer, setCursorPointer] = useState(false)
 
-  const sessionRef = useRef<LevelSession>(makeSession(0))
+  const sessionRef = useRef<LevelSession | null>(null)
+  if (!sessionRef.current) sessionRef.current = makeSession(0)
   const particlesRef = useRef<ParticlePool>(new ParticlePool(260))
   const shakeRef = useRef<CameraShake>(new CameraShake())
   const burstsRef = useRef<Burst[]>([])
@@ -246,6 +249,7 @@ export function RegalimGame() {
 
   const activateTile = useCallback((idx: number) => {
     const s = sessionRef.current
+    if (!s) return
     const tile = s.grid[idx]
     const anim = s.anims[idx]
     if (!tile || !anim) return
@@ -331,10 +335,14 @@ export function RegalimGame() {
     })
 
     if (nextEval.solved) {
+      const maxPathLen = Math.max(8, ...nextEval.paths.map((p) => p?.length ?? 0))
+      const walkDur = clamp(maxPathLen * 0.28 + 1.0, 3.8, 6.8)
+
       s.phase = 'celebrating'
       s.celebrateStart = timeRef.current
+      s.processionDuration = walkDur
       s.musicPlayed = false
-      s.nextStepSoundAt = timeRef.current + 0.55
+      s.nextStepSoundAt = timeRef.current + WALK_LEAD_DELAY + 0.15
       s.gateOpen.target = 1
       shakeRef.current.bump(0, 3)
       sfx.regalimGateOpen()
@@ -370,11 +378,11 @@ export function RegalimGame() {
       if (idx < 2) {
         const nextLvl = (idx + 1) as 0 | 1 | 2
         s.pendingNextLevel = nextLvl
-        s.pendingSwitchAt = timeRef.current + PROCESSION_DURATION + 1.0
+        s.pendingSwitchAt = timeRef.current + WALK_LEAD_DELAY + walkDur + 0.85
         setStatusMessage(`${REGALIM_LEVELS[idx].ariaName} complete! Pilgrims are entering Jerusalem.`)
       } else {
-        s.twilight.target = 1
-        setStatusMessage('All three Regalim complete! Joyful celebration in Jerusalem!')
+        // Hold the starry twilight finale until BOTH Sukkot groups have finished walking across!
+        setStatusMessage('Sukkot road complete! Both villages are marching up to Jerusalem!')
       }
     } else if (nextEval.connected.size > prevCount || nextEval.maxDepth > prevDepth) {
       sfx.regalimConnect(nextEval.maxDepth)
@@ -389,6 +397,7 @@ export function RegalimGame() {
     return attachCanvasPointer(canvas, () => viewportRef.current, getCachedRect, {
       onDown(pt) {
         const s = sessionRef.current
+        if (!s) return
         const idx = hitTestTile(s.layout, pt.x, pt.y)
         if (idx !== null) {
           s.focusedIdx = null
@@ -413,6 +422,7 @@ export function RegalimGame() {
       },
       onHoverMove(pt) {
         const s = sessionRef.current
+        if (!s) return
         const idx = s.phase === 'playing' ? hitTestTile(s.layout, pt.x, pt.y) : null
         s.hoveredIdx = idx
         const overRotatable = idx !== null && isRotatable(s.grid[idx])
@@ -426,6 +436,7 @@ export function RegalimGame() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const s = sessionRef.current
+      if (!s) return
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault()
         restart()
@@ -483,6 +494,7 @@ export function RegalimGame() {
       const t = timeRef.current
 
       const s = sessionRef.current
+      if (!s) return
       const vp = viewportRef.current
       const imgs = imagesRef.current
 
@@ -552,7 +564,11 @@ export function RegalimGame() {
           sfx.regalimRegelWin(s.levelIdx)
         }
 
-        if (elapsed >= 0.4 && elapsed <= PROCESSION_DURATION + 0.1 && t >= s.nextStepSoundAt) {
+        if (
+          elapsed >= WALK_LEAD_DELAY &&
+          elapsed <= WALK_LEAD_DELAY + s.processionDuration &&
+          t >= s.nextStepSoundAt
+        ) {
           s.nextStepSoundAt = t + 0.24
           sfx.regalimStep()
         }
@@ -568,8 +584,17 @@ export function RegalimGame() {
             loadLevel(nextLvl)
             return
           }
-        } else if (s.levelIdx === 2 && elapsed >= PROCESSION_DURATION + 0.35) {
+        } else if (s.levelIdx === 2 && elapsed >= WALK_LEAD_DELAY + s.processionDuration + 0.15) {
           s.phase = 'finale'
+          s.twilight.target = 1
+          const jEdge = tileEdgePoint(s.layout, s.variant.jerusalem.row, s.variant.jerusalem.col, DIR_E)
+          burstsRef.current.push({
+            x: Math.min(1210, jEdge.x + 88),
+            y: Math.max(120, jEdge.y - 84),
+            kind: 'good',
+            t0: t,
+          })
+          setStatusMessage('All three Regalim complete! Joyful celebration in Jerusalem!')
           setWonUI(true)
         }
       }
@@ -621,7 +646,7 @@ export function RegalimGame() {
         litVillages,
         s.variant.villages.length,
         t,
-        s.phase !== 'playing',
+        s.levelIdx === 2 ? s.phase === 'finale' : s.phase !== 'playing',
       )
 
       // 4. Airy parchment map border & real painted watercolor river
@@ -651,7 +676,7 @@ export function RegalimGame() {
       drawConnectedFlowCue(ctx, s.layout, s.evalResult.connected, s.evalResult.depth, t)
 
       // 7. Illustrated holiday pilgrims (waiting outside village or marching along the road!)
-      const pilgrimH = s.levelIdx === 0 ? 112 : s.levelIdx === 1 ? 96 : 86
+      const pilgrimH = s.levelIdx === 0 ? 112 : s.levelIdx === 1 ? 100 : 98
       if (s.phase === 'playing') {
         s.variant.villages.forEach((village, vIdx) => {
           const edge = tileEdgePoint(s.layout, village.row, village.col, DIR_W)
@@ -664,13 +689,13 @@ export function RegalimGame() {
             t + vIdx * 0.7,
             false,
             1,
-            compactVillage ? 78 : 96,
+            compactVillage ? 82 : 96,
             false,
           )
         })
       } else {
         const elapsed = t - s.celebrateStart
-        const prog = clamp((elapsed - 0.3) / PROCESSION_DURATION, 0, 1.05)
+        const prog = clamp((elapsed - WALK_LEAD_DELAY) / s.processionDuration, 0, 1.05)
         s.variant.villages.forEach((_, vIdx) => {
           const path = s.evalResult.paths[vIdx]
           if (!path || path.length === 0 || prog > 1) return
@@ -680,15 +705,15 @@ export function RegalimGame() {
             s.regel,
             imgs,
             pose.x,
-            pose.y + 8,
+            pose.y + 10,
             t + vIdx * 0.5,
-            true,
+            elapsed >= WALK_LEAD_DELAY,
             pose.alpha,
             pilgrimH,
             pose.dx < -0.25,
           )
 
-          if (Math.random() < 0.16 && pose.alpha > 0.45) {
+          if (elapsed >= WALK_LEAD_DELAY && Math.random() < 0.18 && pose.alpha > 0.45) {
             particlesRef.current.spawn({
               kind: 'sparkle',
               x: pose.x + (Math.random() - 0.5) * 26,
@@ -703,7 +728,7 @@ export function RegalimGame() {
           }
         })
 
-        // On the Sukkot Grand Finale, cheerful pilgrims appear celebrating by Jerusalem's glowing gate!
+        // On the Sukkot Grand Finale (after travelers arrive!), pilgrims celebrate by Jerusalem's glowing gate!
         if (s.phase === 'finale') {
           const jEdge = tileEdgePoint(s.layout, s.variant.jerusalem.row, s.variant.jerusalem.col, DIR_E)
           const gx = Math.min(1188, jEdge.x + 88)
